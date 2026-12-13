@@ -4,7 +4,7 @@
 
 Switchyard is a local control center for coding agents. Give one agent Codex and another Claude Code, pick a model for each, and follow their work in a shared 3D room. Bring your own command-line tools or use the built-in agent for tasks that need scheduling, attachments, or team coordination.
 
-[Get started](docs/getting-started.md) · [Connect a harness](docs/harnesses.md) · [How it works](docs/architecture.md) · [Contribute](CONTRIBUTING.md)
+[Get started](docs/getting-started.md) · [Connect a harness](docs/harnesses.md) · [Deploy on Dokploy](docs/dokploy.md) · [How it works](docs/architecture.md) · [Contribute](CONTRIBUTING.md)
 
 ![Switchyard workspace with an agent in the 3D room, a session list, and separate harness and model controls in Chat](.github/media/workspace.png)
 

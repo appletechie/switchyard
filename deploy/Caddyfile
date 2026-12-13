@@ -1,0 +1,30 @@
+{
+	admin off
+	persist_config off
+	auto_https off
+}
+
+:8080 {
+	@wrongHost expression `{http.request.hostport} != "{$SWITCHYARD_SITE}"`
+	@otherOrigin {
+		header Origin *
+		not header Origin http://{$SWITCHYARD_SITE}
+	}
+
+	route {
+		respond @wrongHost 403
+		respond @otherOrigin 403
+		basic_auth bcrypt Switchyard {
+			operator {$SWITCHYARD_HASH}
+		}
+		header {
+			Referrer-Policy no-referrer
+			X-Frame-Options SAMEORIGIN
+		}
+		reverse_proxy 127.0.0.1:8787 {
+			header_up Host 127.0.0.1:8787
+			header_up Origin ^.+$ http://127.0.0.1:8787
+			header_up -Authorization
+		}
+	}
+}
