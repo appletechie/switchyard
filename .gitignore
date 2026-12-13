@@ -1,0 +1,28 @@
+# Dependencies and native builds
+node_modules/
+target/
+src-tauri/binaries/
+src-tauri/frontend-dist/
+src-tauri/frontend-embed/
+src-tauri/gen/
+src-tauri/resources/
+dist/
+coverage/
+# Host-local data, harness configurations, and credentials
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+*.log
+*.sqlite*
+*.db
+*.token
+.secrets/
+.switchyard/
+workspaces/
+harnesses.json
+output/
+.DS_Store

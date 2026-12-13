@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SWITCHYARD · 3D STATION PROTOTYPE</title>
+<link rel="icon" href="data:,">
+<link rel="preload" href="assets/fonts/vt323.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/vector.css">
+<link rel="stylesheet" href="css/world3d.css">
+<link rel="stylesheet" href="css/prototype-3d.css">
+</head>
+<body class="theme-amber glass-demo vx no-scan proto-3d">
+
+<div id="proto-shell">
+  <!-- ============ TOP HARDWARE INSTRUMENT BAR ============ -->
+  <header id="proto-topbar" aria-label="Station 3D instrument bar">
+    <div class="ptb-left">
+      <div class="ptb-brand">
+        <span class="logo-img ptb-wordmark" role="img" aria-label="SWITCHYARD"></span>
+        <span class="ptb-sep-dot" aria-hidden="true">·</span>
+        <span class="ptb-badge">3D PROTOTYPE</span>
+      </div>
+
+      <div class="ptb-divider" aria-hidden="true"></div>
+
+      <div class="ptb-well ptb-cam-well" aria-live="polite">
+        <span class="ptb-live-dot" aria-hidden="true"></span>
+        <span id="hud-cam-readout" class="ptb-val">CAM · HOME · CADET</span>
+      </div>
+
+      <div class="ptb-well ptb-stats-well" aria-label="Render telemetry">
+        <span id="hud-stats-pill" class="ptb-val">-- FPS · -- DRW · -- TRI</span>
+      </div>
+    </div>
+
+    <div class="ptb-right">
+      <div class="ptb-group" role="group" aria-label="Phosphor theme">
+        <span class="ptb-grp-lbl">PHOSPHOR</span>
+        <button type="button" class="ptb-key ptb-swatch on" data-theme="amber" aria-pressed="true">
+          <span class="ptb-dot ptb-dot-amber" aria-hidden="true"></span>AMBER
+        </button>
+        <button type="button" class="ptb-key ptb-swatch" data-theme="cyan" aria-pressed="false">
+          <span class="ptb-dot ptb-dot-cyan" aria-hidden="true"></span>CYAN
+        </button>
+        <button type="button" class="ptb-key ptb-swatch" data-theme="green" aria-pressed="false">
+          <span class="ptb-dot ptb-dot-green" aria-hidden="true"></span>GREEN
+        </button>
+      </div>
+
+      <div class="ptb-divider" aria-hidden="true"></div>
+
+      <div class="ptb-group" role="group" aria-label="Station layout">
+        <span class="ptb-grp-lbl">DECK</span>
+        <button type="button" class="ptb-key on" data-layout="starter" aria-pressed="true">STARTER</button>
+        <button type="button" class="ptb-key" data-layout="multi" aria-pressed="false">MULTI-ROOM</button>
+        <button type="button" class="ptb-key" data-layout="orchestration" aria-pressed="false">ORCHESTRATION</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ============ FULL-BLEED 3D MONITOR VIEWPORT ============ -->
+  <main id="stage-wrap" aria-label="Real-time 3D station viewport">
+    <canvas id="stage-canvas"></canvas>
+
+    <!-- Thin vector viewfinder corner brackets -->
+    <div class="proto-viewfinder" aria-hidden="true">
+      <span class="vf-c vf-tl"></span>
+      <span class="vf-c vf-tr"></span>
+      <span class="vf-c vf-bl"></span>
+      <span class="vf-c vf-br"></span>
+    </div>
+
+    <!-- 3D-to-2D projected DOM overlays (pointer-events: none) -->
+    <div id="hud-overlays" aria-hidden="true">
+      <div id="cadet-badge" class="hud-cadet-badge hidden">
+        <span class="hud-cadet-dot"></span>
+        <span id="cadet-badge-text">CADET · IDLE</span>
+      </div>
+
+      <div id="prop-nameplate" class="hud-nameplate hidden">
+        <span id="prop-nameplate-title" class="hud-np-title">WORKSTATION</span>
+        <span id="prop-nameplate-cap" class="hud-np-cap">COMPUTER</span>
+      </div>
+    </div>
+
+    <!-- Subtle bottom-left control hint -->
+    <div id="control-hint" class="proto-hint" aria-hidden="true">
+      CLICK FLOOR: MOVE · CLICK DESK: WORK · RIGHT-DRAG: ORBIT · SCROLL: ZOOM
+    </div>
+
+    <!-- WebGL context-loss / boot status banner (hidden during normal operation) -->
+    <div id="stage-banner" class="proto-banner hidden" role="status" aria-live="polite"></div>
+  </main>
+
+  <!-- ============ COMPACT DARK-CHROME VECTOR DOCK ============ -->
+  <footer id="proto-bottombar" aria-label="3D stage controls">
+    <div class="pbb-group" role="group" aria-label="Camera presets">
+      <span class="pbb-lbl">CAM</span>
+      <button type="button" class="pbb-key on" data-cam="diorama" aria-pressed="true">DIORAMA</button>
+      <button type="button" class="pbb-key" data-cam="overhead" aria-pressed="false">OVERHEAD</button>
+      <button type="button" class="pbb-key" data-cam="desk" aria-pressed="false">DESK</button>
+      <button type="button" class="pbb-key" data-cam="orbit" aria-pressed="false">ORBIT</button>
+    </div>
+
+    <div class="pbb-divider" aria-hidden="true"></div>
+
+    <div class="pbb-group" role="group" aria-label="Wall cutaway mode">
+      <span class="pbb-lbl">WALLS</span>
+      <button type="button" class="pbb-key on" data-cutaway="smart" aria-pressed="true">SMART</button>
+      <button type="button" class="pbb-key" data-cutaway="low" aria-pressed="false">LOW</button>
+      <button type="button" class="pbb-key" data-cutaway="full" aria-pressed="false">FULL</button>
+    </div>
+
+    <div class="pbb-divider" aria-hidden="true"></div>
+
+    <div class="pbb-group" role="group" aria-label="Cadet commands">
+      <span class="pbb-lbl">CADET</span>
+      <button type="button" class="pbb-key" data-action="work">WORK</button>
+      <button type="button" class="pbb-key" data-action="wander">WANDER</button>
+      <button type="button" class="pbb-key" data-action="lookup">LOOK UP</button>
+    </div>
+
+    <div class="pbb-divider" aria-hidden="true"></div>
+
+    <div class="pbb-group" role="group" aria-label="Planetary terrain">
+      <span class="pbb-lbl">TERRAIN</span>
+      <button type="button" class="pbb-key on" data-terrain="space" aria-pressed="true">SPACE</button>
+      <button type="button" class="pbb-key" data-terrain="forest" aria-pressed="false">FOREST</button>
+      <button type="button" class="pbb-key" data-terrain="moon" aria-pressed="false">MOON</button>
+      <button type="button" class="pbb-key" data-terrain="mars" aria-pressed="false">MARS</button>
+      <button type="button" class="pbb-key" data-terrain="ice" aria-pressed="false">ICE</button>
+      <button type="button" class="pbb-key" data-terrain="volcanic" aria-pressed="false">VOLCANIC</button>
+    </div>
+
+    <div class="pbb-divider" aria-hidden="true"></div>
+
+    <div class="pbb-group" role="group" aria-label="Visual effects">
+      <span class="pbb-lbl">FX</span>
+      <button type="button" class="pbb-key on" data-fx="bloom" aria-pressed="true">BLOOM</button>
+      <button type="button" class="pbb-key" data-fx="scanlines" aria-pressed="false">SCAN</button>
+      <button type="button" class="pbb-key" data-fx="idleSaver" aria-pressed="false">IDLE</button>
+    </div>
+  </footer>
+</div>
+
+<script src="js/util.js"></script>
+<script src="app/worldmodel.js"></script>
+<script type="module" src="renderer3d/stage3d.js"></script>
+</body>
+</html>

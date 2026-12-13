@@ -1,0 +1,34 @@
+{
+  "$schemaVersion": 1,
+  "version": 1,
+  "basePath": "assets/models3d/",
+  "budgets": {
+    "smallProp": {
+      "maxTriangles": 800,
+      "maxMaterials": 2,
+      "maxTexturePx": 256,
+      "maxBytes": 524288
+    },
+    "mediumProp": {
+      "maxTriangles": 2500,
+      "maxMaterials": 3,
+      "maxTexturePx": 512,
+      "maxBytes": 2097152
+    },
+    "largeProp": {
+      "maxTriangles": 5000,
+      "maxMaterials": 4,
+      "maxTexturePx": 1024,
+      "maxBytes": 4194304
+    },
+    "crewSkin": {
+      "maxTriangles": 3500,
+      "maxMaterials": 2,
+      "maxTexturePx": 512,
+      "maxBones": 24,
+      "maxBytes": 2097152
+    }
+  },
+  "props": {},
+  "skins": {}
+}

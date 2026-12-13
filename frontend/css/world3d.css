@@ -1,0 +1,885 @@
+/* SWITCHYARD — world3d.css : Live Phase 2 3D viewport layering, dark-chrome phosphor
+   projected DOM telemetry overlays, compact 3D viewport control bar, and REFIT
+   3D Build Mode integration.
+   Reuses css/style.css + css/vector.css tokens (--ph-rgb, --ph-bright-rgb, --vx-*).
+   Local VT323 for instruments and conversation prompts. */
+
+/* ============================================================
+   1 · 3D STAGE LAYERING INSIDE #stage-wrap & .refit-overlay
+   ============================================================ */
+#stage-wrap.sy-stage-3d {
+  background: #02040a;
+}
+
+#stage-wrap.sy-stage-3d #stage {
+  position: relative;
+  z-index: 1;
+  background: transparent !important;
+  filter: none !important;
+  image-rendering: auto;
+}
+
+/* Keep the 3D space backdrop crisp without double-darkening corners */
+#stage-wrap.sy-stage-3d::before {
+  background: radial-gradient(ellipse 140% 132% at 50% 48%, transparent 74%, rgba(0, 0, 0, 0.28) 100%);
+  box-shadow: inset 0 0 22px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 243, 220, 0.08);
+}
+
+#stage-3d-host {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background: #02040a;
+}
+
+#stage-3d-host .w3d-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+}
+
+/* REFIT 3D Build Mode: shared WebGL canvas sits behind transparent .refit-canvas */
+.refit-overlay.sy-build-3d {
+  background: #02040a;
+}
+
+.refit-overlay.sy-build-3d #stage-3d-host {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.refit-overlay.sy-build-3d .refit-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: transparent !important;
+  filter: none !important;
+  image-rendering: auto;
+}
+
+/* ============================================================
+   2 · 3D VIEWPORT BAR
+   ============================================================ */
+#stage-3d-bar {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  max-width: calc(100% - 16px);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  background: #0a111fe8;
+  border: 1px solid #43556e;
+  border-radius: 9px;
+  box-shadow: inset 0 1px #ffffff10, 0 4px 14px #0006;
+  pointer-events: auto;
+  text-shadow: none;
+  font: 15px/1 'VT323', monospace;
+}
+.refit-overlay.sy-build-3d #stage-3d-bar { top: 56px; }
+#stage-3d-bar [hidden] { display: none; }
+.w3d-bar-btn {
+  font: inherit;
+  text-shadow: none;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  height: 30px;
+  min-width: 28px;
+  padding: 0 7px;
+  color: #c2d1e4;
+  cursor: pointer;
+}
+.w3d-bar-btn svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  flex: none;
+}
+.w3d-bar-btn:is(:hover, [aria-expanded=true]) { background: #29394d; color: white; }
+.w3d-bar-btn:focus-visible { outline: 2px solid var(--ph); outline-offset: 1px; }
+.w3d-bar-btn[aria-pressed=true] {
+  background: rgba(var(--ph-rgb), .14);
+  border-color: rgba(var(--ph-rgb), .48);
+  color: var(--ph-bright);
+}
+.w3d-bar-btn:disabled { cursor: default; color: #99aabe; }
+#w3d-settings {
+  background: #101925;
+  border: 1px solid #475975;
+  border-radius: 8px;
+  box-shadow: 0 12px 36px #0009;
+  padding: 8px;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  width: min(242px, 100vw - 32px);
+}
+#w3d-settings button { width: 100%; justify-content: start; margin-bottom: 3px; }
+#w3d-settings [aria-pressed]::after { content: 'OFF'; margin-left: auto; }
+#w3d-settings [aria-pressed=true]::after { content: 'ON'; }
+.w3d-guide {
+  border-top: 1px solid #354357;
+  color: #b3c1d3;
+  padding: 9px 6px 3px;
+  white-space: pre-line;
+  line-height: 1.35;
+}
+#stage-wrap.sy-stage-3d { container-type: inline-size; }
+@container (width < 520px) {
+  #stage-3d-bar .w3d-bar-btn svg + span { display: none; }
+}
+@container (width < 310px) {
+  #stage-3d-bar { flex-wrap: wrap; width: max-content; justify-content: center; }
+  #stage-3d-bar .w3d-bar-btn { min-width: 24px; padding: 0 4px; }
+  #w3d-settings { width: 100%; }
+}
+@media (max-width: 600px) {
+  #stage-3d-bar .w3d-bar-btn svg + span { display: none; }
+  #stage-3d-bar { top: 6px; }
+  .w3d-guide { display: none; }
+  #w3d-settings { max-height: 135px; overflow-y: auto; padding-block: 3px; }
+  #w3d-settings button { height: 26px; }
+}
+.w3d-name {
+  font-size: 15px;
+  letter-spacing: 1px;
+  line-height: 20px;
+  height: 22px;
+  color: #f0f7ff;
+  background: #080e19e6;
+  border: 1px solid #7186a3;
+  border-bottom: 2px solid var(--crew-color);
+  border-radius: 4px;
+  text-align: center;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  box-shadow: 0 3px 10px #0007;
+  text-shadow: none;
+}
+
+/* WebGL context-loss status banner */
+.w3d-banner {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9;
+  pointer-events: none;
+  padding: 5px 14px;
+  font-family: 'VT323', 'Courier New', monospace;
+  font-size: 15px;
+  letter-spacing: 2px;
+  color: var(--warn, #ffe97a);
+  background: rgba(6, 4, 2, 0.92);
+  border: 1px solid var(--warn, #ffe97a);
+  box-shadow: 0 0 12px rgba(255, 211, 74, 0.3);
+}
+.w3d-banner[hidden] { display: none; }
+
+/* ============================================================
+   3 · PROJECTED DOM TELEMETRY OVERLAYS (#stage-3d-overlays)
+   ============================================================ */
+#stage-3d-overlays {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  overflow: hidden;
+  font-family: 'VT323', 'Courier New', monospace;
+  color: var(--text, #eec88f);
+}
+
+#stage-3d-overlays.is-hidden {
+  display: none;
+}
+
+.w3d-ov-node {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  transform: translate3d(-9999px, -9999px, 0);
+  will-change: transform;
+  pointer-events: none;
+}
+
+.w3d-ov-node.is-off {
+  display: none;
+}
+
+/* ---- Per-Agent Live Activity Plate (compact tag & focused full card) ---- */
+.w3d-plate {
+  min-width: 112px;
+  max-width: min(240px, calc(100% - 24px));
+  padding: 3px 8px 3px 7px;
+  border: 1px solid rgba(var(--ph-rgb, 255, 170, 51), 0.56);
+  border-left: 3px solid var(--w3d-suit, var(--ph, #ffaa33));
+  background: rgba(2, 5, 11, 0.86);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.92),
+    0 4px 12px rgba(0, 0, 0, 0.72);
+  line-height: 1.15;
+}
+
+.w3d-plate.is-full {
+  min-width: 186px;
+  max-width: min(240px, calc(100% - 24px));
+  padding: 4px 9px 5px 8px;
+  border-color: rgba(var(--ph-rgb, 255, 170, 51), 0.88);
+  background:
+    linear-gradient(var(--vx-node, #ffd9a3), var(--vx-node, #ffd9a3)) 100% 0 / 4px 4px no-repeat,
+    rgba(2, 5, 11, 0.92);
+  box-shadow:
+    inset 0 0 0 2px #000,
+    inset 0 0 0 3px rgba(var(--ph-rgb, 255, 170, 51), 0.16),
+    0 0 12px rgba(var(--ph-rgb, 255, 170, 51), 0.26),
+    0 6px 16px rgba(0, 0, 0, 0.82);
+}
+
+.w3d-plate-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.w3d-plate-id {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.w3d-plate-lamp {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  background: var(--w3d-suit, var(--ph, #ffaa33));
+  box-shadow: 0 0 5px var(--w3d-suit, var(--ph, #ffaa33));
+}
+
+.w3d-plate.is-live .w3d-plate-lamp {
+  background: #4ecedd;
+  box-shadow: 0 0 7px rgba(78, 206, 221, 0.95);
+  animation: pulse 1s steps(4, jump-none) infinite;
+}
+
+.w3d-plate-name {
+  font-size: 14px;
+  letter-spacing: 1.6px;
+  color: var(--w3d-suit, var(--ph-bright, #ffd9a3));
+  text-shadow: 0 0 5px rgba(0, 0, 0, 0.9);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.w3d-plate-meta {
+  font-size: 12px;
+  letter-spacing: 1px;
+  color: rgba(var(--ph-bright-rgb, 255, 228, 180), 0.72);
+  flex-shrink: 0;
+}
+
+.w3d-plate-summary {
+  font-size: 13px;
+  letter-spacing: 0.6px;
+  color: var(--ph-bright, #ffd9a3);
+  margin-left: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 145px;
+}
+
+.w3d-plate-task {
+  margin-top: 3px;
+  padding-top: 3px;
+  border-top: 1px solid rgba(var(--ph-rgb, 255, 170, 51), 0.24);
+  font-size: 13px;
+  letter-spacing: 0.5px;
+  color: var(--vx-node, #fff2dc);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.w3d-plate-tool {
+  margin-top: 2px;
+  font-size: 13px;
+  letter-spacing: 1px;
+  color: #4ecedd;
+  text-shadow: 0 0 5px rgba(78, 206, 221, 0.55);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- Speech & Chatter Bubbles ---- */
+.w3d-bubble {
+  max-width: min(210px, calc(100% - 24px));
+  padding: 3px 9px;
+  font-size: 14px;
+  letter-spacing: 0.6px;
+  line-height: 1.18;
+  color: var(--vx-node, #fff2dc);
+  border: 1px solid rgba(var(--ph-rgb, 255, 170, 51), 0.76);
+  background:
+    linear-gradient(var(--vx-node, #ffd9a3), var(--vx-node, #ffd9a3)) 0 0 / 4px 4px no-repeat,
+    rgba(2, 5, 11, 0.90);
+  box-shadow:
+    inset 0 0 0 2px #000,
+    0 4px 12px rgba(0, 0, 0, 0.76);
+  text-shadow: 0 0 4px rgba(var(--ph-rgb, 255, 170, 51), 0.45);
+  white-space: normal;
+  word-break: break-word;
+}
+
+.w3d-bubble.is-chatter {
+  font-size: 13px;
+  color: rgba(var(--ph-bright-rgb, 255, 228, 180), 0.82);
+  border-color: rgba(var(--ph-rgb, 255, 170, 51), 0.42);
+  background: rgba(2, 5, 11, 0.80);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.68);
+}
+
+/* ---- Awaiting Approval Badge ---- */
+.w3d-await {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  font-size: 14px;
+  letter-spacing: 1.8px;
+  line-height: 1.1;
+  color: #ffe97a;
+  white-space: nowrap;
+  border: 1px solid #ffd34a;
+  background:
+    linear-gradient(#ffd34a, #ffd34a) 0 0 / 4px 4px no-repeat,
+    rgba(16, 10, 2, 0.93);
+  box-shadow:
+    inset 0 0 0 2px #000,
+    0 0 12px rgba(255, 211, 74, 0.42),
+    0 4px 14px rgba(0, 0, 0, 0.8);
+  text-shadow: 0 0 6px rgba(255, 211, 74, 0.7);
+}
+
+.w3d-await-dot {
+  width: 7px;
+  height: 7px;
+  background: #ffd34a;
+  box-shadow: 0 0 7px rgba(255, 211, 74, 0.95);
+  animation: pulse 0.85s steps(4, jump-none) infinite;
+}
+
+/* ---- Bound Bay Nameplates + Status Lamps ---- */
+.w3d-bay {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  font-size: 13px;
+  letter-spacing: 1.5px;
+  line-height: 1.1;
+  color: var(--ph-bright, #ffd9a3);
+  white-space: nowrap;
+  border: 1px solid rgba(var(--ph-rgb, 255, 170, 51), 0.46);
+  background: rgba(3, 6, 12, 0.84);
+  box-shadow: inset 0 0 0 1px #000, 0 3px 10px rgba(0, 0, 0, 0.7);
+}
+
+.w3d-bay-lamp {
+  width: 6px;
+  height: 6px;
+  background: rgba(var(--ph-rgb, 255, 170, 51), 0.45);
+  flex-shrink: 0;
+}
+
+.w3d-bay[data-state="running"] .w3d-bay-lamp {
+  background: #4ecedd;
+  box-shadow: 0 0 7px #4ecedd;
+  animation: pulse 0.9s steps(4, jump-none) infinite;
+}
+.w3d-bay[data-state="done"] .w3d-bay-lamp {
+  background: var(--ok, #7bc88a);
+  box-shadow: 0 0 6px var(--ok, #7bc88a);
+}
+.w3d-bay[data-state="failed"] {
+  border-color: var(--bad, #ff5c4d);
+  color: #ffc5be;
+}
+.w3d-bay[data-state="failed"] .w3d-bay-lamp {
+  background: var(--bad, #ff5c4d);
+  box-shadow: 0 0 8px var(--bad, #ff5c4d);
+  animation: pulse 0.65s steps(4, jump-none) infinite;
+}
+
+/* ---- Line Watch INBOX Plates & Routing Nags ---- */
+.w3d-lineplate {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  font-size: 12.5px;
+  letter-spacing: 1.6px;
+  line-height: 1.1;
+  color: var(--vx-core, #ffd9a3);
+  white-space: nowrap;
+  border: 1px solid rgba(78, 206, 221, 0.52);
+  background: rgba(2, 8, 13, 0.85);
+  box-shadow: inset 0 0 0 1px #000, 0 3px 10px rgba(0, 0, 0, 0.72);
+}
+
+.w3d-lineplate-sub {
+  color: #4ecedd;
+  padding-left: 6px;
+  border-left: 1px solid rgba(78, 206, 221, 0.34);
+}
+
+.w3d-nag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  font-size: 12.5px;
+  letter-spacing: 1.4px;
+  line-height: 1.1;
+  white-space: nowrap;
+  color: #ffe97a;
+  border: 1px solid rgba(255, 211, 74, 0.75);
+  background: rgba(14, 9, 2, 0.88);
+  box-shadow: inset 0 0 0 1px #000, 0 3px 10px rgba(0, 0, 0, 0.75);
+}
+
+.w3d-nag.is-err {
+  color: #ffc4bd;
+  border-color: var(--bad, #ff5c4d);
+  background: rgba(20, 4, 4, 0.90);
+}
+
+/* ---- Hover Glance (Switchyard law: tiny nameplate glance, never a window!) ---- */
+.w3d-hover {
+  z-index: 12;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 10px;
+  font-size: 14px;
+  letter-spacing: 1.8px;
+  line-height: 1.15;
+  color: var(--vx-core, #ffd9a3);
+  white-space: nowrap;
+  border: 1px solid var(--vx-line, var(--ph, #ffaa33));
+  background:
+    linear-gradient(var(--vx-node, #ffd9a3), var(--vx-node, #ffd9a3)) 0 0 / 4px 4px no-repeat,
+    linear-gradient(var(--vx-node, #ffd9a3), var(--vx-node, #ffd9a3)) 100% 100% / 4px 4px no-repeat,
+    rgba(2, 4, 10, 0.93);
+  box-shadow:
+    inset 0 0 0 2px #000,
+    inset 0 0 0 3px rgba(var(--ph-rgb, 255, 170, 51), 0.16),
+    0 0 12px rgba(var(--ph-rgb, 255, 170, 51), 0.34),
+    0 6px 18px rgba(0, 0, 0, 0.82);
+}
+
+.w3d-hover-title {
+  color: var(--vx-node, #fff2dc);
+  text-shadow: 0 0 6px rgba(var(--ph-rgb, 255, 170, 51), 0.75);
+}
+
+.w3d-hover-sub {
+  font-size: 12.5px;
+  letter-spacing: 1.6px;
+  color: #4ecedd;
+  padding-left: 8px;
+  border-left: 1px solid rgba(var(--ph-rgb, 255, 170, 51), 0.35);
+  text-shadow: 0 0 5px rgba(78, 206, 221, 0.6);
+}
+
+/* ============================================================
+   4 · 3D OVERSEER GENESIS & RECRUIT SKIN TURNTABLE (.sy-skinstage-3d)
+   ============================================================ */
+.sy-skinstage-3d {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 80% 72% at 50% 42%, rgba(var(--ph-rgb, 255, 170, 51), 0.14), rgba(2, 5, 11, 0.92) 72%),
+    var(--vx-black, #000106);
+  box-shadow:
+    inset 0 0 26px rgba(0, 0, 0, 0.9),
+    inset 0 0 0 1px rgba(var(--ph-rgb, 255, 170, 51), 0.35);
+}
+
+.sy-skinstage-3d > img {
+  display: none !important;
+}
+
+.sy-skinstage-3d canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  outline: none;
+}
+
+.sy-skinstage-3d canvas:active {
+  cursor: grabbing;
+}
+
+/* Genesis (#screen-connect) 3D turntable layout — scoped via :has(.sy-skinstage-3d) so 2D is untouched */
+html body #screen-connect .ov-hero:has(.sy-skinstage-3d) {
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+
+html body #screen-connect .ov-hero:has(.sy-skinstage-3d) .ov-leadtag {
+  margin-bottom: 6px;
+}
+
+html body #screen-connect .ov-pod:has(.sy-skinstage-3d) {
+  flex: 0 0 auto;
+  min-height: 205px;
+  justify-content: center;
+  overflow: visible;
+}
+
+html body #screen-connect .ov-hero:has(.sy-skinstage-3d) .ov-stage {
+  margin-bottom: 6px;
+}
+
+html body #screen-connect .ov-pod:has(.sy-skinstage-3d) .ov-platform {
+  display: none;
+}
+
+html body #screen-connect .ov-hero:has(.sy-skinstage-3d) .ov-nameplate {
+  margin: 4px 0 10px;
+}
+
+/* ============================================================
+   5 · 3D AGENT PORTRAITS (.sy-portrait-3d) — override 2D 32px sprite crop rules
+   ============================================================ */
+html body.vx:not(.hud-mode):not(.vx-b) #screen-game #left #crew .crew-portrait img.sy-portrait-3d.sy-portrait-3d,
+.crew-portrait img.sy-portrait-3d {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: cover;
+  object-position: 50% 50%;
+  transform: none;
+  image-rendering: auto;
+  border-radius: 50%;
+}
+
+html body.vx:not(.hud-mode) #screen-game #chat-panel .comms-portrait > img.sy-portrait-3d.sy-portrait-3d,
+.comms-portrait img.sy-portrait-3d {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: cover;
+  object-position: 50% 50%;
+  transform: none;
+  image-rendering: auto;
+  border-radius: 10px;
+}
+
+
+/* The 3D workspace keeps Vector's phosphor instruments and the user's theme.
+   Leave the alternative glass skin, HUD widget, 2D and window contents alone. */
+body:has(#screen-game.active > #stage-wrap.sy-stage-3d)::after { opacity: .12; }
+body:has(#screen-game.active > #stage-wrap.sy-stage-3d)::before { opacity: .22; }
+
+body.vx:not(.hud-mode):not(.vx-b) #screen-game.active:has(> #stage-wrap.sy-stage-3d) {
+  --comms-auto-width: clamp(346px, 29vw, 460px);
+  --deck-font: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  --deck-edge: #383c42;
+  --deck-ink: #d2d5da;
+  --deck-muted: #a4aab4;
+  --deck-panel: #171a1e;
+  --deck-key: #202429;
+  --deck-accent: rgba(var(--ph-rgb), .12);
+  background: #0d0f11;
+  text-shadow: none;
+  & > :is(#topbar, #left, #chat-panel, #bottombar),
+  &:not(.cinema) > #stage-wrap {
+    background: var(--deck-panel);
+    border: 1px solid var(--station-border, var(--deck-edge));
+    border-radius: 10px;
+    corner-shape: round;
+    box-shadow: inset 0 1px #ffffff08, 0 3px 7px #0004;
+  }
+  & > :is(#topbar, #left, #chat-panel, #bottombar, #stage-wrap)::before,
+  & > :is(#topbar, #left, #chat-panel, #bottombar, #stage-wrap)::after,
+  & #stage-wrap .cam-hud::before, & #stage-wrap .cam-hud::after,
+  & #topbar #logo-anchor::before,
+  & :is(#left, #chat-panel) > h3::after,
+  & :is(#crew-resizer, #comms-resizer)::before,
+  & :is(#crew-resizer, #comms-resizer)::after { content: none; }
+  & :is(#crew-resizer, #comms-resizer) {
+    background: transparent;
+    box-shadow: none;
+  }
+  & :is(#crew-resizer, #comms-resizer) .col-resizer-grip {
+    width: 3px; height: 38px; background: #4a5a70; box-shadow: none; border: 0;
+  }
+  & :is(#crew-resizer, #comms-resizer):hover .col-resizer-grip { background: var(--ph); }
+  & #topbar #logo .logo-img {
+    background: url('../assets/brand/switchyard-wordmark.svg') center/contain no-repeat !important;
+    mask:none !important; filter:none;
+  }
+  & :is(#left, #chat-panel) > h3, & #chat-panel #comms-title, & #left #crew .crew-name,
+  & #left #workstreams .ws-row, & #left #ws-wrap .ws-tab, & #left #ws-search,
+  & #bottombar .bb-group .bb-grp, & #chat-panel .comms-name, & #stage-wrap .cam-hud button {
+    font: 600 14px/1.3 var(--deck-font); letter-spacing:.01em;
+  }
+  & #left #ws-wrap .ws-head .ws-view button.ws-tab {
+    font-size:12px !important; text-transform:none; letter-spacing:-.02em;
+  }
+  & #left #ws-wrap #ws-search { font-size:13px !important; font-weight:400; padding-left:30px; }
+  & #chat-panel > h3 #comms-title .comms-session {
+    text-indent:0; margin-left:5px; font-weight:400; font-size:14px; letter-spacing:0;
+  }
+  & #topbar .tb-stats, & #left #crew .crew-status, & #chat-panel .comms-idcopy,
+  & #bottombar .bb-group .bb-grp, & #stage-wrap .cam-hud button, & #chat-panel #chat-log .cmsg-body {
+    font-family:var(--deck-font); text-shadow:none; letter-spacing:0;
+  }
+  & #nav-coach:not([hidden]) {
+    background:#1e2125; border:1px solid var(--deck-edge); box-shadow:0 8px 28px #0005;
+    color:#e7e8e9; border-radius:10px; font:14px/1.5 var(--deck-font); letter-spacing:0; text-shadow:none;
+  }
+  & #topbar .tb-stats, & #bottombar #ctx-gauge {
+    background: #111315;
+    border: 1px solid var(--deck-edge);
+    border-radius: 6px;
+    box-shadow: none;
+  }
+  & :is(#left, #chat-panel) > h3 {
+    border: none;
+    border-bottom: 1px solid var(--deck-edge);
+    border-radius: 0;
+    color: var(--deck-ink);
+    padding-left: 19px;
+    letter-spacing: .06em;
+    background: transparent;
+    text-shadow: none;
+    box-shadow: none;
+  }
+  & :is(#left, #chat-panel) > h3::before {
+    left: 4px; border-radius: 1px; width: 4px; height: 13px;
+    margin-top: -6px; background: var(--ph); box-shadow: none;
+  }
+  & #chat-panel > h3 #comms-title {
+    background: transparent; color: var(--deck-ink); box-shadow: none; text-shadow: none;
+  }
+  & #chat-panel > h3 #comms-title .comms-session,
+  & #left .ws-meta, & #left #crew .crew-status:not(.working) {
+    color: var(--deck-muted); text-shadow: none;
+  }
+  /* Vector locks these controls with !important. Override their finish only
+     on the active 3D floor, leaving attention and recording states intact. */
+  & #left #crew, & #bottombar .bb-group::before, & #bottombar .bb-group::after {
+    background: none; box-shadow: none; border: none;
+  }
+  & #bottombar .bb-group { margin-inline-end: 4px; }
+  & #left #crew .crew-row:not(.asking), & #left #workstreams .ws-row:not(.attn),
+  & #left #ws-wrap #ws-search, & #left #ws-wrap .ws-tab, & #left #crew-search {
+    background: #0d141e !important;
+    border: 1px solid var(--deck-edge) !important;
+    color: var(--deck-ink) !important;
+    border-radius: 6px !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+  & #left #crew .crew-row.selected:not(.asking),
+  & #left #ws-wrap .ws-tab.on,
+  & #left #workstreams .ws-row.sel:not(.attn) {
+    background: var(--deck-accent) !important;
+    border-color: rgba(var(--ph-rgb), .38) !important;
+    color: var(--ph-bright) !important;
+    box-shadow: inset 2px 0 var(--ph) !important;
+  }
+  & #left #crew .crew-name { text-shadow: none; font-size: 14px !important; }
+  & #left #crew .crew-portrait, & #chat-panel #comms-idbar .comms-portrait {
+    background: #060d18; border: 1px solid #526681; box-shadow: none;
+  }
+  & #left #ws-wrap :is(.ws-head, .ws-view, #workstreams, .ws-rail-search),
+  & #chat-panel #comms-idbar, & #chat-panel #chat-inputrow, & #chat-panel #chat-log {
+    background: transparent; border: 0; box-shadow: none; border-radius: 0;
+  }
+  & #chat-panel #comms-idbar { border-bottom: 1px solid var(--deck-edge); }
+  & #chat-panel #chat-log { background: #111315; border-radius: 6px; }
+  & #chat-panel #chat-log .cmsg-empty { padding: 14px 10px; }
+  & #chat-panel #chat-log .cmsg-empty-line {
+    color: #f0f5ff;
+    font: 600 18px/1.35 var(--deck-font) !important;
+    letter-spacing: -.35px;
+  }
+  & #chat-panel #chat-log .cmsg-empty-hint {
+    color: var(--deck-muted); font: 14px/1.45 var(--deck-font) !important; letter-spacing: 0;
+  }
+  & #chat-panel #chat-log .cmsg-starter-row .cmsg-starter {
+    color: var(--deck-ink) !important; border: 1px solid var(--deck-edge) !important; border-radius: 7px;
+    background: var(--deck-key) !important; box-shadow: none !important; padding: 11px 13px; min-height: 44px;
+  }
+  & #chat-panel #chat-log .cmsg-starter .cmsg-starter-title {
+    font: 15px/1.4 var(--deck-font) !important; letter-spacing: 0; color: #e2ebf8 !important; text-shadow: none;
+  }
+
+  & #left #ws-wrap .ws-head #ws-new { background: var(--deck-key) !important; color: var(--deck-ink) !important; }
+  @media (max-height: 790px), (max-width: 600px) {
+    & #chat-panel #chat-log .cmsg-empty { padding: 5px 6px; }
+    & #chat-panel #chat-log .cmsg-empty-line { font-size: 19px !important; margin: 0 0 5px; }
+    & #chat-panel #chat-log .cmsg-empty-hint { line-height: 1.3 !important; margin: 0 0 8px; }
+    & #chat-panel #chat-log .cmsg-empty-chips { gap: 5px; margin: 0; }
+    & #chat-panel #chat-log .cmsg-starter-row .cmsg-starter { min-height: 36px !important; padding-block: 5px; }
+  }
+  & #chat-panel #chat-log .cmsg-starter .cmsg-starter-arrow { color: var(--ph); }
+  & #chat-panel #chat-inputrow .chat-editline {
+    background: #101214; box-shadow: none; border: 1px solid #435570 !important; border-radius: 8px;
+  }
+  & #chat-panel #chat-inputrow .chat-editline:focus-within { border-color: var(--ph) !important; }
+  & #chat-panel #chat-inputrow #chat-input {
+    color: #ebf2ff; font: 15px/1.4 var(--deck-font) !important; padding-block: 4px; letter-spacing: 0;
+  }
+  & #chat-panel #chat-inputrow #chat-input::placeholder { color: var(--deck-muted); font-size: inherit !important; line-height: inherit !important; }
+  & #chat-panel #chat-inputrow #chat-input:placeholder-shown { overflow-y: hidden; }
+  & #bottombar .bb-group > .bb-grp, & #stage-wrap .cam-cine,
+  & :is(#bottombar, #topbar) .widget-rail .wg-add,
+  & #left > h3 .crew-hide, & #left #ws-wrap #ws-new,
+  & #left #ws-wrap .ws-head #ws-addproject {
+    color: var(--deck-ink); border: 1px solid #3b4a5e; border-radius: 6px;
+    text-shadow: none; box-shadow: none; background: var(--deck-key);
+  }
+  & #chat-panel #comms-idbar :is(#gc-add-agents, #comms-browser),
+  & #chat-panel #chat-inputrow :is(#chat-attach, .voice-toggle, #chat-mic, #model-dock-toggle):not(.on, .listening, .active, .recording, [aria-pressed=true]) {
+    border-radius: 6px !important; background: var(--deck-key) !important;
+    box-shadow: inset 0 0 0 1px var(--deck-edge) !important; color: var(--deck-ink) !important;
+  }
+  & #chat-panel #chat-inputrow #chat-send:not(:disabled) {
+    background: var(--ph) !important; box-shadow: none !important; border-radius: 6px !important;
+  }
+  & #bottombar .bb-group > .bb-grp .bb-gi { color: var(--ph); filter: none; }
+  & #bottombar .bb-group:not(.has-active, .open) > .bb-grp::before,
+  & #bottombar .bb-group:not(.has-active, .open) > .bb-grp::after { content: none; }
+  & #bottombar .bb-group.open > .bb-grp, & #bottombar .bb-group > .bb-grp:hover,
+  & #left #crew .crew-row:hover, & #left #workstreams .ws-row:not(.attn):hover,
+  & #chat-panel #chat-log .cmsg-starter-row .cmsg-starter:hover,
+  & #stage-wrap .cam-cine:hover, & #left #ws-wrap .ws-tab:hover,
+  & #chat-panel #comms-idbar :is(#gc-add-agents, #comms-browser):hover,
+  & #chat-panel #chat-inputrow :is(#chat-attach, .voice-toggle, #chat-mic, #model-dock-toggle):not(:disabled):hover {
+    background: var(--deck-accent) !important; border-color: var(--ph) !important; color: var(--ph-bright) !important;
+  }
+  & :is(#bottombar, #topbar, #left, #chat-panel) button:focus-visible {
+    outline: 2px solid var(--ph); outline-offset: -2px;
+  }
+}
+
+/* Keep the library, canvas and live controls visually continuous during refits. */
+body.vx:not(.vx-b) .refit-overlay.sy-build-3d {
+  & :is(.refit-top, .refit-dock) {
+    color: #d4e2f5;
+    background: #101824 !important;
+    border: 1px solid #42526a !important;
+    box-shadow: 0 10px 30px #03091480 !important;
+  }
+  & .refit-dock { border-radius: 10px; }
+  & :is(.refit-library-tabs, .refit-dock-head, .refit-makeprop, .refit-prop-sections) {
+    background: transparent !important; box-shadow: none !important;
+  }
+  & :is(.refit-top, .refit-dock) :is(.bb, .refit-proptile, #refit-category-trigger, #refit-propsearch-input) {
+    background: linear-gradient(#1e2a3a, #151f2d) !important;
+    border-radius: 6px !important;
+    color: #d4e2f5 !important;
+    text-shadow: none !important;
+    box-shadow: inset 0 0 0 1px #3b4b60 !important;
+  }
+  & :is(.refit-top, .refit-dock) :is(.bb, .refit-proptile, #refit-category-trigger, #refit-propsearch-input):is(:hover, :focus-visible, .active, [aria-pressed=true]) {
+    box-shadow: inset 0 0 0 1px var(--ph) !important;
+    background: rgba(var(--ph-rgb), .14) !important;
+    color: var(--ph-bright) !important;
+  }
+  & .refit-dock .refit-proptile-size { color: #9bacc4; }
+  & .refit-top #refit-done {
+    color: #080d15 !important;
+    background: var(--ph) !important;
+  }
+}
+
+/* Cinema leaves the upper edge free for the camera. */
+body:has(#screen-game.cinema > #stage-wrap.sy-stage-3d) #logo { visibility: hidden; }
+body:has(#screen-game.cinema > #stage-wrap.sy-stage-3d) #wr-cine-hint {
+  top: auto; bottom: 26px; pointer-events: none;
+  animation: w3d-hint 3s both;
+}
+@keyframes w3d-hint { 0%, 74% { opacity: 1; } 100% { opacity: 0; } }
+
+/* First launch uses the same horizon without allocating a second WebGL renderer. */
+body.vx.sy-wants-3d:not(.vx-b):not(.hud-mode):has(:is(#screen-connect, #screen-splash).active)::after { opacity: .12; }
+html body.vx:not(.vx-b):not(.hud-mode) #screen-connect.active:has(.sy-skinstage-3d) {
+  & .ov-panel {
+    background: #111315; border: 1px solid #394860; box-shadow: none;
+    color: #cdd8e7; text-shadow: none;
+  }
+  & .ov-head, & .ov-foot {
+    padding-block: 12px;
+    background: linear-gradient(115deg, #192535, #111925);
+    box-shadow: none; border: 0;
+  }
+  & .ov-head { border-bottom: 1px solid #344259; row-gap: 8px; }
+  & .ov-foot { border-top: 1px solid #344259; }
+  & .ov-foot::before, & .ov-foot::after { content: none; }
+  & .ov-title-row h2 { font-size: 31px; color: #ebf3ff; text-shadow: none; letter-spacing: 1px; }
+  & .ov-title-row, & .ov-setup-nav { padding-block: 0; margin-block: 0; }
+  & .ov-hero {
+    background: radial-gradient(ellipse at 50% 32%, #193958, #0e1726 60%);
+    border-right: 1px solid #344259;
+    padding-block: 10px;
+  }
+  & .ov-stage-frame, & .sy-skinstage-3d {
+    background: transparent !important; border: none !important; box-shadow: none !important;
+  }
+  & .sy-skinstage-3d canvas:focus-visible { outline: 2px solid var(--ph); outline-offset: -2px; }
+  & .ov-np-name, & .ov-skinname { color: #eff6ff; text-shadow: none; }
+  & .ov-cfg { padding-block: 12px; gap: 8px; }
+  & .ov-col-id .ov-field { margin-bottom: 0; }
+  & .ov-hero .ov-pickrow { flex: 1 1 auto; min-height: 100px; }
+  & .ov-hero .ov-pod { min-height: 0; }
+  & .ov-hero .ov-nameplate { margin: 0 0 6px; }
+  & .ov-hero .ov-skins { min-height: 58px; }
+  & .ov-hero .ov-stage-frame:has(canvas:focus-visible) { outline: 2px solid var(--ph); }
+  & :is(.ov-help, .ov-sub, .ov-card-ds, .ov-field label .dim) { color: #afc2da; text-shadow: none; }
+  & :is(.ov-card, .ov-vchip, .skin-thumb, .ov-setup-nav button, .ov-name-field) {
+    background: #141f30; border: 1px solid #374763; border-radius: 6px;
+    box-shadow: none; color: #cfdef1; text-shadow: none;
+  }
+  & :is(.ov-card, .ov-vchip, .skin-thumb, .ov-setup-nav button, .ov-name-field):is(.sel, :hover, :focus-within, [aria-current=step]) {
+    background: rgba(var(--ph-rgb), .12); border-color: var(--ph); color: var(--ph-bright);
+  }
+  & .ov-foot #btn-setup-next {
+    border-radius: 7px; background: var(--ph); box-shadow: none; text-shadow: none;
+  }
+}

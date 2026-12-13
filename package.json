@@ -1,0 +1,54 @@
+{
+  "name": "switchyard-harness",
+  "version": "0.15.5",
+  "private": true,
+  "description": "A local control center for running teams of AI agents across multiple harnesses.",
+  "license": "MIT",
+  "author": "appletechie and contributors",
+  "keywords": [
+    "ai-agents",
+    "local-first",
+    "multi-agent",
+    "tauri"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "switchyard": "bin/switchyard.js"
+  },
+  "scripts": {
+    "start": "node sidecar/index.js",
+    "test": "node --test --test-concurrency=3 test/*.test.js",
+    "test:setup": "node scripts/qa/switchyard-setup.mjs",
+    "check:3d": "node scripts/validate-3d-assets.mjs",
+    "desktop:prepare": "node scripts/prepare-node.mjs",
+    "desktop:dev": "node scripts/prepare-node.mjs && node scripts/stage-frontend-dist.mjs && tauri dev",
+    "desktop:build": "node scripts/prepare-node.mjs && node scripts/stage-voice-deps.mjs && node scripts/stage-frontend-dist.mjs && tauri build",
+    "desktop:icon": "tauri icon src-tauri/icon-source.png"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "0.1.100",
+    "@tauri-apps/cli": "^2"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^4.2.0",
+    "ajv": "8.20.0",
+    "kokoro-js": "^1.2.1",
+    "node-pty": "^1.1.0",
+    "ogg-opus-decoder": "^1.7.3",
+    "undici": "^6.28.1"
+  },
+  "overrides": {
+    "adm-zip": "0.6.1",
+    "onnxruntime-node@1.24.3": "1.23.2",
+    "sharp": "0.35.5"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/appletechie/switchyard.git"
+  },
+  "bugs": {
+    "url": "https://github.com/appletechie/switchyard/issues"
+  }
+}

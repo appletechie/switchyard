@@ -1,0 +1,2164 @@
+{
+  "sprites": {
+    "approved_android.rot.north": [
+      "approved_android/rot_north.png"
+    ],
+    "approved_android.rot.south": [
+      "approved_android/rot_south.png"
+    ],
+    "approved_android.rot.east": [
+      "approved_android/rot_east.png"
+    ],
+    "approved_android.rot.west": [
+      "approved_android/rot_west.png"
+    ],
+    "approved_android.sit.north": [
+      "approved_android/sit_north_4.png"
+    ],
+    "approved_android.sit.south": [
+      "approved_android/sit_south_4.png"
+    ],
+    "approved_android.walk.east": [
+      "approved_android/walk_east_1.png",
+      "approved_android/walk_east_2.png",
+      "approved_android/walk_east_3.png",
+      "approved_android/walk_east_4.png",
+      "approved_android/walk_east_5.png",
+      "approved_android/walk_east_6.png"
+    ],
+    "approved_android.walk.west": [
+      "approved_android/walk_west_1.png",
+      "approved_android/walk_west_2.png",
+      "approved_android/walk_west_3.png",
+      "approved_android/walk_west_4.png",
+      "approved_android/walk_west_5.png",
+      "approved_android/walk_west_6.png"
+    ],
+    "approved_android.type.north": [
+      "approved_android/type_north_1.png",
+      "approved_android/type_north_2.png",
+      "approved_android/type_north_3.png",
+      "approved_android/type_north_4.png"
+    ],
+    "approved_signal_01.rot.north": [
+      "approved_signal_01/rot_north.png"
+    ],
+    "approved_signal_01.rot.south": [
+      "approved_signal_01/rot_south.png"
+    ],
+    "approved_signal_01.rot.east": [
+      "approved_signal_01/rot_east.png"
+    ],
+    "approved_signal_01.rot.west": [
+      "approved_signal_01/rot_west.png"
+    ],
+    "approved_signal_01.sit.north": [
+      "approved_signal_01/sit_north_4.png"
+    ],
+    "approved_signal_01.sit.south": [
+      "approved_signal_01/sit_south_4.png"
+    ],
+    "approved_signal_01.walk.east": [
+      "approved_signal_01/walk_east_1.png",
+      "approved_signal_01/walk_east_2.png",
+      "approved_signal_01/walk_east_3.png",
+      "approved_signal_01/walk_east_4.png",
+      "approved_signal_01/walk_east_5.png",
+      "approved_signal_01/walk_east_6.png"
+    ],
+    "approved_signal_01.walk.west": [
+      "approved_signal_01/walk_west_1.png",
+      "approved_signal_01/walk_west_2.png",
+      "approved_signal_01/walk_west_3.png",
+      "approved_signal_01/walk_west_4.png",
+      "approved_signal_01/walk_west_5.png",
+      "approved_signal_01/walk_west_6.png"
+    ],
+    "approved_signal_01.type.north": [
+      "approved_signal_01/type_north_1.png",
+      "approved_signal_01/type_north_2.png",
+      "approved_signal_01/type_north_3.png",
+      "approved_signal_01/type_north_4.png"
+    ],
+    "approved_signal_02.rot.north": [
+      "approved_signal_02/rot_north.png"
+    ],
+    "approved_signal_02.rot.south": [
+      "approved_signal_02/rot_south.png"
+    ],
+    "approved_signal_02.rot.east": [
+      "approved_signal_02/rot_east.png"
+    ],
+    "approved_signal_02.rot.west": [
+      "approved_signal_02/rot_west.png"
+    ],
+    "approved_signal_02.sit.north": [
+      "approved_signal_02/sit_north_4.png"
+    ],
+    "approved_signal_02.sit.south": [
+      "approved_signal_02/sit_south_4.png"
+    ],
+    "approved_signal_02.walk.east": [
+      "approved_signal_02/walk_east_1.png",
+      "approved_signal_02/walk_east_2.png",
+      "approved_signal_02/walk_east_3.png",
+      "approved_signal_02/walk_east_4.png",
+      "approved_signal_02/walk_east_5.png",
+      "approved_signal_02/walk_east_6.png"
+    ],
+    "approved_signal_02.walk.west": [
+      "approved_signal_02/walk_west_1.png",
+      "approved_signal_02/walk_west_2.png",
+      "approved_signal_02/walk_west_3.png",
+      "approved_signal_02/walk_west_4.png",
+      "approved_signal_02/walk_west_5.png",
+      "approved_signal_02/walk_west_6.png"
+    ],
+    "approved_signal_02.type.north": [
+      "approved_signal_02/type_north_1.png",
+      "approved_signal_02/type_north_2.png",
+      "approved_signal_02/type_north_3.png",
+      "approved_signal_02/type_north_4.png"
+    ],
+    "approved_signal_03.rot.north": [
+      "approved_signal_03/rot_north.png"
+    ],
+    "approved_signal_03.rot.south": [
+      "approved_signal_03/rot_south.png"
+    ],
+    "approved_signal_03.rot.east": [
+      "approved_signal_03/rot_east.png"
+    ],
+    "approved_signal_03.rot.west": [
+      "approved_signal_03/rot_west.png"
+    ],
+    "approved_signal_03.sit.north": [
+      "approved_signal_03/sit_north_4.png"
+    ],
+    "approved_signal_03.sit.south": [
+      "approved_signal_03/sit_south_4.png"
+    ],
+    "approved_signal_03.walk.east": [
+      "approved_signal_03/walk_east_1.png",
+      "approved_signal_03/walk_east_2.png",
+      "approved_signal_03/walk_east_3.png",
+      "approved_signal_03/walk_east_4.png",
+      "approved_signal_03/walk_east_5.png",
+      "approved_signal_03/walk_east_6.png"
+    ],
+    "approved_signal_03.walk.west": [
+      "approved_signal_03/walk_west_1.png",
+      "approved_signal_03/walk_west_2.png",
+      "approved_signal_03/walk_west_3.png",
+      "approved_signal_03/walk_west_4.png",
+      "approved_signal_03/walk_west_5.png",
+      "approved_signal_03/walk_west_6.png"
+    ],
+    "approved_signal_03.type.north": [
+      "approved_signal_03/type_north_1.png",
+      "approved_signal_03/type_north_2.png",
+      "approved_signal_03/type_north_3.png",
+      "approved_signal_03/type_north_4.png"
+    ],
+    "approved_signal_04.rot.north": [
+      "approved_signal_04/rot_north.png"
+    ],
+    "approved_signal_04.rot.south": [
+      "approved_signal_04/rot_south.png"
+    ],
+    "approved_signal_04.rot.east": [
+      "approved_signal_04/rot_east.png"
+    ],
+    "approved_signal_04.rot.west": [
+      "approved_signal_04/rot_west.png"
+    ],
+    "approved_signal_04.sit.north": [
+      "approved_signal_04/sit_north_4.png"
+    ],
+    "approved_signal_04.sit.south": [
+      "approved_signal_04/sit_south_4.png"
+    ],
+    "approved_signal_04.walk.east": [
+      "approved_signal_04/walk_east_1.png",
+      "approved_signal_04/walk_east_2.png",
+      "approved_signal_04/walk_east_3.png",
+      "approved_signal_04/walk_east_4.png",
+      "approved_signal_04/walk_east_5.png",
+      "approved_signal_04/walk_east_6.png"
+    ],
+    "approved_signal_04.walk.west": [
+      "approved_signal_04/walk_west_1.png",
+      "approved_signal_04/walk_west_2.png",
+      "approved_signal_04/walk_west_3.png",
+      "approved_signal_04/walk_west_4.png",
+      "approved_signal_04/walk_west_5.png",
+      "approved_signal_04/walk_west_6.png"
+    ],
+    "approved_signal_04.type.north": [
+      "approved_signal_04/type_north_1.png",
+      "approved_signal_04/type_north_2.png",
+      "approved_signal_04/type_north_3.png",
+      "approved_signal_04/type_north_4.png"
+    ],
+    "approved_signal_05.rot.north": [
+      "approved_signal_05/rot_north.png"
+    ],
+    "approved_signal_05.rot.south": [
+      "approved_signal_05/rot_south.png"
+    ],
+    "approved_signal_05.rot.east": [
+      "approved_signal_05/rot_east.png"
+    ],
+    "approved_signal_05.rot.west": [
+      "approved_signal_05/rot_west.png"
+    ],
+    "approved_signal_05.sit.north": [
+      "approved_signal_05/sit_north_4.png"
+    ],
+    "approved_signal_05.sit.south": [
+      "approved_signal_05/sit_south_4.png"
+    ],
+    "approved_signal_05.walk.east": [
+      "approved_signal_05/walk_east_1.png",
+      "approved_signal_05/walk_east_2.png",
+      "approved_signal_05/walk_east_3.png",
+      "approved_signal_05/walk_east_4.png",
+      "approved_signal_05/walk_east_5.png",
+      "approved_signal_05/walk_east_6.png"
+    ],
+    "approved_signal_05.walk.west": [
+      "approved_signal_05/walk_west_1.png",
+      "approved_signal_05/walk_west_2.png",
+      "approved_signal_05/walk_west_3.png",
+      "approved_signal_05/walk_west_4.png",
+      "approved_signal_05/walk_west_5.png",
+      "approved_signal_05/walk_west_6.png"
+    ],
+    "approved_signal_05.type.north": [
+      "approved_signal_05/type_north_1.png",
+      "approved_signal_05/type_north_2.png",
+      "approved_signal_05/type_north_3.png",
+      "approved_signal_05/type_north_4.png"
+    ],
+    "approved_signal_06.rot.north": [
+      "approved_signal_06/rot_north.png"
+    ],
+    "approved_signal_06.rot.south": [
+      "approved_signal_06/rot_south.png"
+    ],
+    "approved_signal_06.rot.east": [
+      "approved_signal_06/rot_east.png"
+    ],
+    "approved_signal_06.rot.west": [
+      "approved_signal_06/rot_west.png"
+    ],
+    "approved_signal_06.sit.north": [
+      "approved_signal_06/sit_north_4.png"
+    ],
+    "approved_signal_06.sit.south": [
+      "approved_signal_06/sit_south_4.png"
+    ],
+    "approved_signal_06.walk.east": [
+      "approved_signal_06/walk_east_1.png",
+      "approved_signal_06/walk_east_2.png",
+      "approved_signal_06/walk_east_3.png",
+      "approved_signal_06/walk_east_4.png",
+      "approved_signal_06/walk_east_5.png",
+      "approved_signal_06/walk_east_6.png"
+    ],
+    "approved_signal_06.walk.west": [
+      "approved_signal_06/walk_west_1.png",
+      "approved_signal_06/walk_west_2.png",
+      "approved_signal_06/walk_west_3.png",
+      "approved_signal_06/walk_west_4.png",
+      "approved_signal_06/walk_west_5.png",
+      "approved_signal_06/walk_west_6.png"
+    ],
+    "approved_signal_06.type.north": [
+      "approved_signal_06/type_north_1.png",
+      "approved_signal_06/type_north_2.png",
+      "approved_signal_06/type_north_3.png",
+      "approved_signal_06/type_north_4.png"
+    ],
+    "approved_signal_07.rot.north": [
+      "approved_signal_07/rot_north.png"
+    ],
+    "approved_signal_07.rot.south": [
+      "approved_signal_07/rot_south.png"
+    ],
+    "approved_signal_07.rot.east": [
+      "approved_signal_07/rot_east.png"
+    ],
+    "approved_signal_07.rot.west": [
+      "approved_signal_07/rot_west.png"
+    ],
+    "approved_signal_07.sit.north": [
+      "approved_signal_07/sit_north_4.png"
+    ],
+    "approved_signal_07.sit.south": [
+      "approved_signal_07/sit_south_4.png"
+    ],
+    "approved_signal_07.walk.east": [
+      "approved_signal_07/walk_east_1.png",
+      "approved_signal_07/walk_east_2.png",
+      "approved_signal_07/walk_east_3.png",
+      "approved_signal_07/walk_east_4.png",
+      "approved_signal_07/walk_east_5.png",
+      "approved_signal_07/walk_east_6.png"
+    ],
+    "approved_signal_07.walk.west": [
+      "approved_signal_07/walk_west_1.png",
+      "approved_signal_07/walk_west_2.png",
+      "approved_signal_07/walk_west_3.png",
+      "approved_signal_07/walk_west_4.png",
+      "approved_signal_07/walk_west_5.png",
+      "approved_signal_07/walk_west_6.png"
+    ],
+    "approved_signal_07.type.north": [
+      "approved_signal_07/type_north_1.png",
+      "approved_signal_07/type_north_2.png",
+      "approved_signal_07/type_north_3.png",
+      "approved_signal_07/type_north_4.png"
+    ],
+    "approved_signal_08.rot.north": [
+      "approved_signal_08/rot_north.png"
+    ],
+    "approved_signal_08.rot.south": [
+      "approved_signal_08/rot_south.png"
+    ],
+    "approved_signal_08.rot.east": [
+      "approved_signal_08/rot_east.png"
+    ],
+    "approved_signal_08.rot.west": [
+      "approved_signal_08/rot_west.png"
+    ],
+    "approved_signal_08.sit.north": [
+      "approved_signal_08/sit_north_4.png"
+    ],
+    "approved_signal_08.sit.south": [
+      "approved_signal_08/sit_south_4.png"
+    ],
+    "approved_signal_08.walk.east": [
+      "approved_signal_08/walk_east_1.png",
+      "approved_signal_08/walk_east_2.png",
+      "approved_signal_08/walk_east_3.png",
+      "approved_signal_08/walk_east_4.png",
+      "approved_signal_08/walk_east_5.png",
+      "approved_signal_08/walk_east_6.png"
+    ],
+    "approved_signal_08.walk.west": [
+      "approved_signal_08/walk_west_1.png",
+      "approved_signal_08/walk_west_2.png",
+      "approved_signal_08/walk_west_3.png",
+      "approved_signal_08/walk_west_4.png",
+      "approved_signal_08/walk_west_5.png",
+      "approved_signal_08/walk_west_6.png"
+    ],
+    "approved_signal_08.type.north": [
+      "approved_signal_08/type_north_1.png",
+      "approved_signal_08/type_north_2.png",
+      "approved_signal_08/type_north_3.png",
+      "approved_signal_08/type_north_4.png"
+    ],
+    "approved_signal_09.rot.north": [
+      "approved_signal_09/rot_north.png"
+    ],
+    "approved_signal_09.rot.south": [
+      "approved_signal_09/rot_south.png"
+    ],
+    "approved_signal_09.rot.east": [
+      "approved_signal_09/rot_east.png"
+    ],
+    "approved_signal_09.rot.west": [
+      "approved_signal_09/rot_west.png"
+    ],
+    "approved_signal_09.sit.north": [
+      "approved_signal_09/sit_north_4.png"
+    ],
+    "approved_signal_09.sit.south": [
+      "approved_signal_09/sit_south_4.png"
+    ],
+    "approved_signal_09.walk.east": [
+      "approved_signal_09/walk_east_1.png",
+      "approved_signal_09/walk_east_2.png",
+      "approved_signal_09/walk_east_3.png",
+      "approved_signal_09/walk_east_4.png",
+      "approved_signal_09/walk_east_5.png",
+      "approved_signal_09/walk_east_6.png"
+    ],
+    "approved_signal_09.walk.west": [
+      "approved_signal_09/walk_west_1.png",
+      "approved_signal_09/walk_west_2.png",
+      "approved_signal_09/walk_west_3.png",
+      "approved_signal_09/walk_west_4.png",
+      "approved_signal_09/walk_west_5.png",
+      "approved_signal_09/walk_west_6.png"
+    ],
+    "approved_signal_09.type.north": [
+      "approved_signal_09/type_north_1.png",
+      "approved_signal_09/type_north_2.png",
+      "approved_signal_09/type_north_3.png",
+      "approved_signal_09/type_north_4.png"
+    ],
+    "approved_signal_10.rot.north": [
+      "approved_signal_10/rot_north.png"
+    ],
+    "approved_signal_10.rot.south": [
+      "approved_signal_10/rot_south.png"
+    ],
+    "approved_signal_10.rot.east": [
+      "approved_signal_10/rot_east.png"
+    ],
+    "approved_signal_10.rot.west": [
+      "approved_signal_10/rot_west.png"
+    ],
+    "approved_signal_10.sit.north": [
+      "approved_signal_10/sit_north_4.png"
+    ],
+    "approved_signal_10.sit.south": [
+      "approved_signal_10/sit_south_4.png"
+    ],
+    "approved_signal_10.walk.east": [
+      "approved_signal_10/walk_east_1.png",
+      "approved_signal_10/walk_east_2.png",
+      "approved_signal_10/walk_east_3.png",
+      "approved_signal_10/walk_east_4.png",
+      "approved_signal_10/walk_east_5.png",
+      "approved_signal_10/walk_east_6.png"
+    ],
+    "approved_signal_10.walk.west": [
+      "approved_signal_10/walk_west_1.png",
+      "approved_signal_10/walk_west_2.png",
+      "approved_signal_10/walk_west_3.png",
+      "approved_signal_10/walk_west_4.png",
+      "approved_signal_10/walk_west_5.png",
+      "approved_signal_10/walk_west_6.png"
+    ],
+    "approved_signal_10.type.north": [
+      "approved_signal_10/type_north_1.png",
+      "approved_signal_10/type_north_2.png",
+      "approved_signal_10/type_north_3.png",
+      "approved_signal_10/type_north_4.png"
+    ],
+    "approved_signal_11.rot.north": [
+      "approved_signal_11/rot_north.png"
+    ],
+    "approved_signal_11.rot.south": [
+      "approved_signal_11/rot_south.png"
+    ],
+    "approved_signal_11.rot.east": [
+      "approved_signal_11/rot_east.png"
+    ],
+    "approved_signal_11.rot.west": [
+      "approved_signal_11/rot_west.png"
+    ],
+    "approved_signal_11.sit.north": [
+      "approved_signal_11/sit_north_4.png"
+    ],
+    "approved_signal_11.sit.south": [
+      "approved_signal_11/sit_south_4.png"
+    ],
+    "approved_signal_11.walk.east": [
+      "approved_signal_11/walk_east_1.png",
+      "approved_signal_11/walk_east_2.png",
+      "approved_signal_11/walk_east_3.png",
+      "approved_signal_11/walk_east_4.png",
+      "approved_signal_11/walk_east_5.png",
+      "approved_signal_11/walk_east_6.png"
+    ],
+    "approved_signal_11.walk.west": [
+      "approved_signal_11/walk_west_1.png",
+      "approved_signal_11/walk_west_2.png",
+      "approved_signal_11/walk_west_3.png",
+      "approved_signal_11/walk_west_4.png",
+      "approved_signal_11/walk_west_5.png",
+      "approved_signal_11/walk_west_6.png"
+    ],
+    "approved_signal_11.type.north": [
+      "approved_signal_11/type_north_1.png",
+      "approved_signal_11/type_north_2.png",
+      "approved_signal_11/type_north_3.png",
+      "approved_signal_11/type_north_4.png"
+    ],
+    "approved_signal_12.rot.north": [
+      "approved_signal_12/rot_north.png"
+    ],
+    "approved_signal_12.rot.south": [
+      "approved_signal_12/rot_south.png"
+    ],
+    "approved_signal_12.rot.east": [
+      "approved_signal_12/rot_east.png"
+    ],
+    "approved_signal_12.rot.west": [
+      "approved_signal_12/rot_west.png"
+    ],
+    "approved_signal_12.sit.north": [
+      "approved_signal_12/sit_north_4.png"
+    ],
+    "approved_signal_12.sit.south": [
+      "approved_signal_12/sit_south_4.png"
+    ],
+    "approved_signal_12.walk.east": [
+      "approved_signal_12/walk_east_1.png",
+      "approved_signal_12/walk_east_2.png",
+      "approved_signal_12/walk_east_3.png",
+      "approved_signal_12/walk_east_4.png",
+      "approved_signal_12/walk_east_5.png",
+      "approved_signal_12/walk_east_6.png"
+    ],
+    "approved_signal_12.walk.west": [
+      "approved_signal_12/walk_west_1.png",
+      "approved_signal_12/walk_west_2.png",
+      "approved_signal_12/walk_west_3.png",
+      "approved_signal_12/walk_west_4.png",
+      "approved_signal_12/walk_west_5.png",
+      "approved_signal_12/walk_west_6.png"
+    ],
+    "approved_signal_12.type.north": [
+      "approved_signal_12/type_north_1.png",
+      "approved_signal_12/type_north_2.png",
+      "approved_signal_12/type_north_3.png",
+      "approved_signal_12/type_north_4.png"
+    ],
+    "approved_signal_13.rot.north": [
+      "approved_signal_13/rot_north.png"
+    ],
+    "approved_signal_13.rot.south": [
+      "approved_signal_13/rot_south.png"
+    ],
+    "approved_signal_13.rot.east": [
+      "approved_signal_13/rot_east.png"
+    ],
+    "approved_signal_13.rot.west": [
+      "approved_signal_13/rot_west.png"
+    ],
+    "approved_signal_13.sit.north": [
+      "approved_signal_13/sit_north_4.png"
+    ],
+    "approved_signal_13.sit.south": [
+      "approved_signal_13/sit_south_4.png"
+    ],
+    "approved_signal_13.walk.east": [
+      "approved_signal_13/walk_east_1.png",
+      "approved_signal_13/walk_east_2.png",
+      "approved_signal_13/walk_east_3.png",
+      "approved_signal_13/walk_east_4.png",
+      "approved_signal_13/walk_east_5.png",
+      "approved_signal_13/walk_east_6.png"
+    ],
+    "approved_signal_13.walk.west": [
+      "approved_signal_13/walk_west_1.png",
+      "approved_signal_13/walk_west_2.png",
+      "approved_signal_13/walk_west_3.png",
+      "approved_signal_13/walk_west_4.png",
+      "approved_signal_13/walk_west_5.png",
+      "approved_signal_13/walk_west_6.png"
+    ],
+    "approved_signal_13.type.north": [
+      "approved_signal_13/type_north_1.png",
+      "approved_signal_13/type_north_2.png",
+      "approved_signal_13/type_north_3.png",
+      "approved_signal_13/type_north_4.png"
+    ],
+    "approved_signal_14.rot.north": [
+      "approved_signal_14/rot_north.png"
+    ],
+    "approved_signal_14.rot.south": [
+      "approved_signal_14/rot_south.png"
+    ],
+    "approved_signal_14.rot.east": [
+      "approved_signal_14/rot_east.png"
+    ],
+    "approved_signal_14.rot.west": [
+      "approved_signal_14/rot_west.png"
+    ],
+    "approved_signal_14.sit.north": [
+      "approved_signal_14/sit_north_4.png"
+    ],
+    "approved_signal_14.sit.south": [
+      "approved_signal_14/sit_south_4.png"
+    ],
+    "approved_signal_14.walk.east": [
+      "approved_signal_14/walk_east_1.png",
+      "approved_signal_14/walk_east_2.png",
+      "approved_signal_14/walk_east_3.png",
+      "approved_signal_14/walk_east_4.png",
+      "approved_signal_14/walk_east_5.png",
+      "approved_signal_14/walk_east_6.png"
+    ],
+    "approved_signal_14.walk.west": [
+      "approved_signal_14/walk_west_1.png",
+      "approved_signal_14/walk_west_2.png",
+      "approved_signal_14/walk_west_3.png",
+      "approved_signal_14/walk_west_4.png",
+      "approved_signal_14/walk_west_5.png",
+      "approved_signal_14/walk_west_6.png"
+    ],
+    "approved_signal_14.type.north": [
+      "approved_signal_14/type_north_1.png",
+      "approved_signal_14/type_north_2.png",
+      "approved_signal_14/type_north_3.png",
+      "approved_signal_14/type_north_4.png"
+    ],
+    "approved_signal_15.rot.north": [
+      "approved_signal_15/rot_north.png"
+    ],
+    "approved_signal_15.rot.south": [
+      "approved_signal_15/rot_south.png"
+    ],
+    "approved_signal_15.rot.east": [
+      "approved_signal_15/rot_east.png"
+    ],
+    "approved_signal_15.rot.west": [
+      "approved_signal_15/rot_west.png"
+    ],
+    "approved_signal_15.sit.north": [
+      "approved_signal_15/sit_north_4.png"
+    ],
+    "approved_signal_15.sit.south": [
+      "approved_signal_15/sit_south_4.png"
+    ],
+    "approved_signal_15.walk.east": [
+      "approved_signal_15/walk_east_1.png",
+      "approved_signal_15/walk_east_2.png",
+      "approved_signal_15/walk_east_3.png",
+      "approved_signal_15/walk_east_4.png",
+      "approved_signal_15/walk_east_5.png",
+      "approved_signal_15/walk_east_6.png"
+    ],
+    "approved_signal_15.walk.west": [
+      "approved_signal_15/walk_west_1.png",
+      "approved_signal_15/walk_west_2.png",
+      "approved_signal_15/walk_west_3.png",
+      "approved_signal_15/walk_west_4.png",
+      "approved_signal_15/walk_west_5.png",
+      "approved_signal_15/walk_west_6.png"
+    ],
+    "approved_signal_15.type.north": [
+      "approved_signal_15/type_north_1.png",
+      "approved_signal_15/type_north_2.png",
+      "approved_signal_15/type_north_3.png",
+      "approved_signal_15/type_north_4.png"
+    ],
+    "approved_signal_16.rot.north": [
+      "approved_signal_16/rot_north.png"
+    ],
+    "approved_signal_16.rot.south": [
+      "approved_signal_16/rot_south.png"
+    ],
+    "approved_signal_16.rot.east": [
+      "approved_signal_16/rot_east.png"
+    ],
+    "approved_signal_16.rot.west": [
+      "approved_signal_16/rot_west.png"
+    ],
+    "approved_signal_16.sit.north": [
+      "approved_signal_16/sit_north_4.png"
+    ],
+    "approved_signal_16.sit.south": [
+      "approved_signal_16/sit_south_4.png"
+    ],
+    "approved_signal_16.walk.east": [
+      "approved_signal_16/walk_east_1.png",
+      "approved_signal_16/walk_east_2.png",
+      "approved_signal_16/walk_east_3.png",
+      "approved_signal_16/walk_east_4.png",
+      "approved_signal_16/walk_east_5.png",
+      "approved_signal_16/walk_east_6.png"
+    ],
+    "approved_signal_16.walk.west": [
+      "approved_signal_16/walk_west_1.png",
+      "approved_signal_16/walk_west_2.png",
+      "approved_signal_16/walk_west_3.png",
+      "approved_signal_16/walk_west_4.png",
+      "approved_signal_16/walk_west_5.png",
+      "approved_signal_16/walk_west_6.png"
+    ],
+    "approved_signal_16.type.north": [
+      "approved_signal_16/type_north_1.png",
+      "approved_signal_16/type_north_2.png",
+      "approved_signal_16/type_north_3.png",
+      "approved_signal_16/type_north_4.png"
+    ],
+    "approved_signal_17.rot.north": [
+      "approved_signal_17/rot_north.png"
+    ],
+    "approved_signal_17.rot.south": [
+      "approved_signal_17/rot_south.png"
+    ],
+    "approved_signal_17.rot.east": [
+      "approved_signal_17/rot_east.png"
+    ],
+    "approved_signal_17.rot.west": [
+      "approved_signal_17/rot_west.png"
+    ],
+    "approved_signal_17.sit.north": [
+      "approved_signal_17/sit_north_4.png"
+    ],
+    "approved_signal_17.sit.south": [
+      "approved_signal_17/sit_south_4.png"
+    ],
+    "approved_signal_17.walk.east": [
+      "approved_signal_17/walk_east_1.png",
+      "approved_signal_17/walk_east_2.png",
+      "approved_signal_17/walk_east_3.png",
+      "approved_signal_17/walk_east_4.png",
+      "approved_signal_17/walk_east_5.png",
+      "approved_signal_17/walk_east_6.png"
+    ],
+    "approved_signal_17.walk.west": [
+      "approved_signal_17/walk_west_1.png",
+      "approved_signal_17/walk_west_2.png",
+      "approved_signal_17/walk_west_3.png",
+      "approved_signal_17/walk_west_4.png",
+      "approved_signal_17/walk_west_5.png",
+      "approved_signal_17/walk_west_6.png"
+    ],
+    "approved_signal_17.type.north": [
+      "approved_signal_17/type_north_1.png",
+      "approved_signal_17/type_north_2.png",
+      "approved_signal_17/type_north_3.png",
+      "approved_signal_17/type_north_4.png"
+    ],
+    "approved_signal_18.rot.north": [
+      "approved_signal_18/rot_north.png"
+    ],
+    "approved_signal_18.rot.south": [
+      "approved_signal_18/rot_south.png"
+    ],
+    "approved_signal_18.rot.east": [
+      "approved_signal_18/rot_east.png"
+    ],
+    "approved_signal_18.rot.west": [
+      "approved_signal_18/rot_west.png"
+    ],
+    "approved_signal_18.sit.north": [
+      "approved_signal_18/sit_north_4.png"
+    ],
+    "approved_signal_18.sit.south": [
+      "approved_signal_18/sit_south_4.png"
+    ],
+    "approved_signal_18.walk.east": [
+      "approved_signal_18/walk_east_1.png",
+      "approved_signal_18/walk_east_2.png",
+      "approved_signal_18/walk_east_3.png",
+      "approved_signal_18/walk_east_4.png",
+      "approved_signal_18/walk_east_5.png",
+      "approved_signal_18/walk_east_6.png"
+    ],
+    "approved_signal_18.walk.west": [
+      "approved_signal_18/walk_west_1.png",
+      "approved_signal_18/walk_west_2.png",
+      "approved_signal_18/walk_west_3.png",
+      "approved_signal_18/walk_west_4.png",
+      "approved_signal_18/walk_west_5.png",
+      "approved_signal_18/walk_west_6.png"
+    ],
+    "approved_signal_18.type.north": [
+      "approved_signal_18/type_north_1.png",
+      "approved_signal_18/type_north_2.png",
+      "approved_signal_18/type_north_3.png",
+      "approved_signal_18/type_north_4.png"
+    ],
+    "approved_signal_19.rot.north": [
+      "approved_signal_19/rot_north.png"
+    ],
+    "approved_signal_19.rot.south": [
+      "approved_signal_19/rot_south.png"
+    ],
+    "approved_signal_19.rot.east": [
+      "approved_signal_19/rot_east.png"
+    ],
+    "approved_signal_19.rot.west": [
+      "approved_signal_19/rot_west.png"
+    ],
+    "approved_signal_19.sit.north": [
+      "approved_signal_19/sit_north_4.png"
+    ],
+    "approved_signal_19.sit.south": [
+      "approved_signal_19/sit_south_4.png"
+    ],
+    "approved_signal_19.walk.east": [
+      "approved_signal_19/walk_east_1.png",
+      "approved_signal_19/walk_east_2.png",
+      "approved_signal_19/walk_east_3.png",
+      "approved_signal_19/walk_east_4.png",
+      "approved_signal_19/walk_east_5.png",
+      "approved_signal_19/walk_east_6.png"
+    ],
+    "approved_signal_19.walk.west": [
+      "approved_signal_19/walk_west_1.png",
+      "approved_signal_19/walk_west_2.png",
+      "approved_signal_19/walk_west_3.png",
+      "approved_signal_19/walk_west_4.png",
+      "approved_signal_19/walk_west_5.png",
+      "approved_signal_19/walk_west_6.png"
+    ],
+    "approved_signal_19.type.north": [
+      "approved_signal_19/type_north_1.png",
+      "approved_signal_19/type_north_2.png",
+      "approved_signal_19/type_north_3.png",
+      "approved_signal_19/type_north_4.png"
+    ],
+    "approved_signal_20.rot.north": [
+      "approved_signal_20/rot_north.png"
+    ],
+    "approved_signal_20.rot.south": [
+      "approved_signal_20/rot_south.png"
+    ],
+    "approved_signal_20.rot.east": [
+      "approved_signal_20/rot_east.png"
+    ],
+    "approved_signal_20.rot.west": [
+      "approved_signal_20/rot_west.png"
+    ],
+    "approved_signal_20.sit.north": [
+      "approved_signal_20/sit_north_4.png"
+    ],
+    "approved_signal_20.sit.south": [
+      "approved_signal_20/sit_south_4.png"
+    ],
+    "approved_signal_20.walk.east": [
+      "approved_signal_20/walk_east_1.png",
+      "approved_signal_20/walk_east_2.png",
+      "approved_signal_20/walk_east_3.png",
+      "approved_signal_20/walk_east_4.png",
+      "approved_signal_20/walk_east_5.png",
+      "approved_signal_20/walk_east_6.png"
+    ],
+    "approved_signal_20.walk.west": [
+      "approved_signal_20/walk_west_1.png",
+      "approved_signal_20/walk_west_2.png",
+      "approved_signal_20/walk_west_3.png",
+      "approved_signal_20/walk_west_4.png",
+      "approved_signal_20/walk_west_5.png",
+      "approved_signal_20/walk_west_6.png"
+    ],
+    "approved_signal_20.type.north": [
+      "approved_signal_20/type_north_1.png",
+      "approved_signal_20/type_north_2.png",
+      "approved_signal_20/type_north_3.png",
+      "approved_signal_20/type_north_4.png"
+    ],
+    "approved_signal_21.rot.north": [
+      "approved_signal_21/rot_north.png"
+    ],
+    "approved_signal_21.rot.south": [
+      "approved_signal_21/rot_south.png"
+    ],
+    "approved_signal_21.rot.east": [
+      "approved_signal_21/rot_east.png"
+    ],
+    "approved_signal_21.rot.west": [
+      "approved_signal_21/rot_west.png"
+    ],
+    "approved_signal_21.sit.north": [
+      "approved_signal_21/sit_north_4.png"
+    ],
+    "approved_signal_21.sit.south": [
+      "approved_signal_21/sit_south_4.png"
+    ],
+    "approved_signal_21.walk.east": [
+      "approved_signal_21/walk_east_1.png",
+      "approved_signal_21/walk_east_2.png",
+      "approved_signal_21/walk_east_3.png",
+      "approved_signal_21/walk_east_4.png",
+      "approved_signal_21/walk_east_5.png",
+      "approved_signal_21/walk_east_6.png"
+    ],
+    "approved_signal_21.walk.west": [
+      "approved_signal_21/walk_west_1.png",
+      "approved_signal_21/walk_west_2.png",
+      "approved_signal_21/walk_west_3.png",
+      "approved_signal_21/walk_west_4.png",
+      "approved_signal_21/walk_west_5.png",
+      "approved_signal_21/walk_west_6.png"
+    ],
+    "approved_signal_21.type.north": [
+      "approved_signal_21/type_north_1.png",
+      "approved_signal_21/type_north_2.png",
+      "approved_signal_21/type_north_3.png",
+      "approved_signal_21/type_north_4.png"
+    ],
+    "approved_signal_22.rot.north": [
+      "approved_signal_22/rot_north.png"
+    ],
+    "approved_signal_22.rot.south": [
+      "approved_signal_22/rot_south.png"
+    ],
+    "approved_signal_22.rot.east": [
+      "approved_signal_22/rot_east.png"
+    ],
+    "approved_signal_22.rot.west": [
+      "approved_signal_22/rot_west.png"
+    ],
+    "approved_signal_22.sit.north": [
+      "approved_signal_22/sit_north_4.png"
+    ],
+    "approved_signal_22.sit.south": [
+      "approved_signal_22/sit_south_4.png"
+    ],
+    "approved_signal_22.walk.east": [
+      "approved_signal_22/walk_east_1.png",
+      "approved_signal_22/walk_east_2.png",
+      "approved_signal_22/walk_east_3.png",
+      "approved_signal_22/walk_east_4.png",
+      "approved_signal_22/walk_east_5.png",
+      "approved_signal_22/walk_east_6.png"
+    ],
+    "approved_signal_22.walk.west": [
+      "approved_signal_22/walk_west_1.png",
+      "approved_signal_22/walk_west_2.png",
+      "approved_signal_22/walk_west_3.png",
+      "approved_signal_22/walk_west_4.png",
+      "approved_signal_22/walk_west_5.png",
+      "approved_signal_22/walk_west_6.png"
+    ],
+    "approved_signal_22.type.north": [
+      "approved_signal_22/type_north_1.png",
+      "approved_signal_22/type_north_2.png",
+      "approved_signal_22/type_north_3.png",
+      "approved_signal_22/type_north_4.png"
+    ],
+    "approved_signal_23.rot.north": [
+      "approved_signal_23/rot_north.png"
+    ],
+    "approved_signal_23.rot.south": [
+      "approved_signal_23/rot_south.png"
+    ],
+    "approved_signal_23.rot.east": [
+      "approved_signal_23/rot_east.png"
+    ],
+    "approved_signal_23.rot.west": [
+      "approved_signal_23/rot_west.png"
+    ],
+    "approved_signal_23.sit.north": [
+      "approved_signal_23/sit_north_4.png"
+    ],
+    "approved_signal_23.sit.south": [
+      "approved_signal_23/sit_south_4.png"
+    ],
+    "approved_signal_23.walk.east": [
+      "approved_signal_23/walk_east_1.png",
+      "approved_signal_23/walk_east_2.png",
+      "approved_signal_23/walk_east_3.png",
+      "approved_signal_23/walk_east_4.png",
+      "approved_signal_23/walk_east_5.png",
+      "approved_signal_23/walk_east_6.png"
+    ],
+    "approved_signal_23.walk.west": [
+      "approved_signal_23/walk_west_1.png",
+      "approved_signal_23/walk_west_2.png",
+      "approved_signal_23/walk_west_3.png",
+      "approved_signal_23/walk_west_4.png",
+      "approved_signal_23/walk_west_5.png",
+      "approved_signal_23/walk_west_6.png"
+    ],
+    "approved_signal_23.type.north": [
+      "approved_signal_23/type_north_1.png",
+      "approved_signal_23/type_north_2.png",
+      "approved_signal_23/type_north_3.png",
+      "approved_signal_23/type_north_4.png"
+    ],
+    "approved_signal_24.rot.north": [
+      "approved_signal_24/rot_north.png"
+    ],
+    "approved_signal_24.rot.south": [
+      "approved_signal_24/rot_south.png"
+    ],
+    "approved_signal_24.rot.east": [
+      "approved_signal_24/rot_east.png"
+    ],
+    "approved_signal_24.rot.west": [
+      "approved_signal_24/rot_west.png"
+    ],
+    "approved_signal_24.sit.north": [
+      "approved_signal_24/sit_north_4.png"
+    ],
+    "approved_signal_24.sit.south": [
+      "approved_signal_24/sit_south_4.png"
+    ],
+    "approved_signal_24.walk.east": [
+      "approved_signal_24/walk_east_1.png",
+      "approved_signal_24/walk_east_2.png",
+      "approved_signal_24/walk_east_3.png",
+      "approved_signal_24/walk_east_4.png",
+      "approved_signal_24/walk_east_5.png",
+      "approved_signal_24/walk_east_6.png"
+    ],
+    "approved_signal_24.walk.west": [
+      "approved_signal_24/walk_west_1.png",
+      "approved_signal_24/walk_west_2.png",
+      "approved_signal_24/walk_west_3.png",
+      "approved_signal_24/walk_west_4.png",
+      "approved_signal_24/walk_west_5.png",
+      "approved_signal_24/walk_west_6.png"
+    ],
+    "approved_signal_24.type.north": [
+      "approved_signal_24/type_north_1.png",
+      "approved_signal_24/type_north_2.png",
+      "approved_signal_24/type_north_3.png",
+      "approved_signal_24/type_north_4.png"
+    ],
+    "approved_signal_25.rot.north": [
+      "approved_signal_25/rot_north.png"
+    ],
+    "approved_signal_25.rot.south": [
+      "approved_signal_25/rot_south.png"
+    ],
+    "approved_signal_25.rot.east": [
+      "approved_signal_25/rot_east.png"
+    ],
+    "approved_signal_25.rot.west": [
+      "approved_signal_25/rot_west.png"
+    ],
+    "approved_signal_25.sit.north": [
+      "approved_signal_25/sit_north_4.png"
+    ],
+    "approved_signal_25.sit.south": [
+      "approved_signal_25/sit_south_4.png"
+    ],
+    "approved_signal_25.walk.east": [
+      "approved_signal_25/walk_east_1.png",
+      "approved_signal_25/walk_east_2.png",
+      "approved_signal_25/walk_east_3.png",
+      "approved_signal_25/walk_east_4.png",
+      "approved_signal_25/walk_east_5.png",
+      "approved_signal_25/walk_east_6.png"
+    ],
+    "approved_signal_25.walk.west": [
+      "approved_signal_25/walk_west_1.png",
+      "approved_signal_25/walk_west_2.png",
+      "approved_signal_25/walk_west_3.png",
+      "approved_signal_25/walk_west_4.png",
+      "approved_signal_25/walk_west_5.png",
+      "approved_signal_25/walk_west_6.png"
+    ],
+    "approved_signal_25.type.north": [
+      "approved_signal_25/type_north_1.png",
+      "approved_signal_25/type_north_2.png",
+      "approved_signal_25/type_north_3.png",
+      "approved_signal_25/type_north_4.png"
+    ],
+    "approved_signal_26.rot.north": [
+      "approved_signal_26/rot_north.png"
+    ],
+    "approved_signal_26.rot.south": [
+      "approved_signal_26/rot_south.png"
+    ],
+    "approved_signal_26.rot.east": [
+      "approved_signal_26/rot_east.png"
+    ],
+    "approved_signal_26.rot.west": [
+      "approved_signal_26/rot_west.png"
+    ],
+    "approved_signal_26.sit.north": [
+      "approved_signal_26/sit_north_4.png"
+    ],
+    "approved_signal_26.sit.south": [
+      "approved_signal_26/sit_south_4.png"
+    ],
+    "approved_signal_26.walk.east": [
+      "approved_signal_26/walk_east_1.png",
+      "approved_signal_26/walk_east_2.png",
+      "approved_signal_26/walk_east_3.png",
+      "approved_signal_26/walk_east_4.png",
+      "approved_signal_26/walk_east_5.png",
+      "approved_signal_26/walk_east_6.png"
+    ],
+    "approved_signal_26.walk.west": [
+      "approved_signal_26/walk_west_1.png",
+      "approved_signal_26/walk_west_2.png",
+      "approved_signal_26/walk_west_3.png",
+      "approved_signal_26/walk_west_4.png",
+      "approved_signal_26/walk_west_5.png",
+      "approved_signal_26/walk_west_6.png"
+    ],
+    "approved_signal_26.type.north": [
+      "approved_signal_26/type_north_1.png",
+      "approved_signal_26/type_north_2.png",
+      "approved_signal_26/type_north_3.png",
+      "approved_signal_26/type_north_4.png"
+    ],
+    "approved_signal_27.rot.north": [
+      "approved_signal_27/rot_north.png"
+    ],
+    "approved_signal_27.rot.south": [
+      "approved_signal_27/rot_south.png"
+    ],
+    "approved_signal_27.rot.east": [
+      "approved_signal_27/rot_east.png"
+    ],
+    "approved_signal_27.rot.west": [
+      "approved_signal_27/rot_west.png"
+    ],
+    "approved_signal_27.sit.north": [
+      "approved_signal_27/sit_north_4.png"
+    ],
+    "approved_signal_27.sit.south": [
+      "approved_signal_27/sit_south_4.png"
+    ],
+    "approved_signal_27.walk.east": [
+      "approved_signal_27/walk_east_1.png",
+      "approved_signal_27/walk_east_2.png",
+      "approved_signal_27/walk_east_3.png",
+      "approved_signal_27/walk_east_4.png",
+      "approved_signal_27/walk_east_5.png",
+      "approved_signal_27/walk_east_6.png"
+    ],
+    "approved_signal_27.walk.west": [
+      "approved_signal_27/walk_west_1.png",
+      "approved_signal_27/walk_west_2.png",
+      "approved_signal_27/walk_west_3.png",
+      "approved_signal_27/walk_west_4.png",
+      "approved_signal_27/walk_west_5.png",
+      "approved_signal_27/walk_west_6.png"
+    ],
+    "approved_signal_27.type.north": [
+      "approved_signal_27/type_north_1.png",
+      "approved_signal_27/type_north_2.png",
+      "approved_signal_27/type_north_3.png",
+      "approved_signal_27/type_north_4.png"
+    ],
+    "approved_signal_28.rot.north": [
+      "approved_signal_28/rot_north.png"
+    ],
+    "approved_signal_28.rot.south": [
+      "approved_signal_28/rot_south.png"
+    ],
+    "approved_signal_28.rot.east": [
+      "approved_signal_28/rot_east.png"
+    ],
+    "approved_signal_28.rot.west": [
+      "approved_signal_28/rot_west.png"
+    ],
+    "approved_signal_28.sit.north": [
+      "approved_signal_28/sit_north_4.png"
+    ],
+    "approved_signal_28.sit.south": [
+      "approved_signal_28/sit_south_4.png"
+    ],
+    "approved_signal_28.walk.east": [
+      "approved_signal_28/walk_east_1.png",
+      "approved_signal_28/walk_east_2.png",
+      "approved_signal_28/walk_east_3.png",
+      "approved_signal_28/walk_east_4.png",
+      "approved_signal_28/walk_east_5.png",
+      "approved_signal_28/walk_east_6.png"
+    ],
+    "approved_signal_28.walk.west": [
+      "approved_signal_28/walk_west_1.png",
+      "approved_signal_28/walk_west_2.png",
+      "approved_signal_28/walk_west_3.png",
+      "approved_signal_28/walk_west_4.png",
+      "approved_signal_28/walk_west_5.png",
+      "approved_signal_28/walk_west_6.png"
+    ],
+    "approved_signal_28.type.north": [
+      "approved_signal_28/type_north_1.png",
+      "approved_signal_28/type_north_2.png",
+      "approved_signal_28/type_north_3.png",
+      "approved_signal_28/type_north_4.png"
+    ],
+    "approved_signal_29.rot.north": [
+      "approved_signal_29/rot_north.png"
+    ],
+    "approved_signal_29.rot.south": [
+      "approved_signal_29/rot_south.png"
+    ],
+    "approved_signal_29.rot.east": [
+      "approved_signal_29/rot_east.png"
+    ],
+    "approved_signal_29.rot.west": [
+      "approved_signal_29/rot_west.png"
+    ],
+    "approved_signal_29.sit.north": [
+      "approved_signal_29/sit_north_4.png"
+    ],
+    "approved_signal_29.sit.south": [
+      "approved_signal_29/sit_south_4.png"
+    ],
+    "approved_signal_29.walk.east": [
+      "approved_signal_29/walk_east_1.png",
+      "approved_signal_29/walk_east_2.png",
+      "approved_signal_29/walk_east_3.png",
+      "approved_signal_29/walk_east_4.png",
+      "approved_signal_29/walk_east_5.png",
+      "approved_signal_29/walk_east_6.png"
+    ],
+    "approved_signal_29.walk.west": [
+      "approved_signal_29/walk_west_1.png",
+      "approved_signal_29/walk_west_2.png",
+      "approved_signal_29/walk_west_3.png",
+      "approved_signal_29/walk_west_4.png",
+      "approved_signal_29/walk_west_5.png",
+      "approved_signal_29/walk_west_6.png"
+    ],
+    "approved_signal_29.type.north": [
+      "approved_signal_29/type_north_1.png",
+      "approved_signal_29/type_north_2.png",
+      "approved_signal_29/type_north_3.png",
+      "approved_signal_29/type_north_4.png"
+    ],
+    "approved_signal_30.rot.north": [
+      "approved_signal_30/rot_north.png"
+    ],
+    "approved_signal_30.rot.south": [
+      "approved_signal_30/rot_south.png"
+    ],
+    "approved_signal_30.rot.east": [
+      "approved_signal_30/rot_east.png"
+    ],
+    "approved_signal_30.rot.west": [
+      "approved_signal_30/rot_west.png"
+    ],
+    "approved_signal_30.sit.north": [
+      "approved_signal_30/sit_north_4.png"
+    ],
+    "approved_signal_30.sit.south": [
+      "approved_signal_30/sit_south_4.png"
+    ],
+    "approved_signal_30.walk.east": [
+      "approved_signal_30/walk_east_1.png",
+      "approved_signal_30/walk_east_2.png",
+      "approved_signal_30/walk_east_3.png",
+      "approved_signal_30/walk_east_4.png",
+      "approved_signal_30/walk_east_5.png",
+      "approved_signal_30/walk_east_6.png"
+    ],
+    "approved_signal_30.walk.west": [
+      "approved_signal_30/walk_west_1.png",
+      "approved_signal_30/walk_west_2.png",
+      "approved_signal_30/walk_west_3.png",
+      "approved_signal_30/walk_west_4.png",
+      "approved_signal_30/walk_west_5.png",
+      "approved_signal_30/walk_west_6.png"
+    ],
+    "approved_signal_30.type.north": [
+      "approved_signal_30/type_north_1.png",
+      "approved_signal_30/type_north_2.png",
+      "approved_signal_30/type_north_3.png",
+      "approved_signal_30/type_north_4.png"
+    ],
+    "approved_signal_31.rot.north": [
+      "approved_signal_31/rot_north.png"
+    ],
+    "approved_signal_31.rot.south": [
+      "approved_signal_31/rot_south.png"
+    ],
+    "approved_signal_31.rot.east": [
+      "approved_signal_31/rot_east.png"
+    ],
+    "approved_signal_31.rot.west": [
+      "approved_signal_31/rot_west.png"
+    ],
+    "approved_signal_31.sit.north": [
+      "approved_signal_31/sit_north_4.png"
+    ],
+    "approved_signal_31.sit.south": [
+      "approved_signal_31/sit_south_4.png"
+    ],
+    "approved_signal_31.walk.east": [
+      "approved_signal_31/walk_east_1.png",
+      "approved_signal_31/walk_east_2.png",
+      "approved_signal_31/walk_east_3.png",
+      "approved_signal_31/walk_east_4.png",
+      "approved_signal_31/walk_east_5.png",
+      "approved_signal_31/walk_east_6.png"
+    ],
+    "approved_signal_31.walk.west": [
+      "approved_signal_31/walk_west_1.png",
+      "approved_signal_31/walk_west_2.png",
+      "approved_signal_31/walk_west_3.png",
+      "approved_signal_31/walk_west_4.png",
+      "approved_signal_31/walk_west_5.png",
+      "approved_signal_31/walk_west_6.png"
+    ],
+    "approved_signal_31.type.north": [
+      "approved_signal_31/type_north_1.png",
+      "approved_signal_31/type_north_2.png",
+      "approved_signal_31/type_north_3.png",
+      "approved_signal_31/type_north_4.png"
+    ],
+    "approved_signal_32.rot.north": [
+      "approved_signal_32/rot_north.png"
+    ],
+    "approved_signal_32.rot.south": [
+      "approved_signal_32/rot_south.png"
+    ],
+    "approved_signal_32.rot.east": [
+      "approved_signal_32/rot_east.png"
+    ],
+    "approved_signal_32.rot.west": [
+      "approved_signal_32/rot_west.png"
+    ],
+    "approved_signal_32.sit.north": [
+      "approved_signal_32/sit_north_4.png"
+    ],
+    "approved_signal_32.sit.south": [
+      "approved_signal_32/sit_south_4.png"
+    ],
+    "approved_signal_32.walk.east": [
+      "approved_signal_32/walk_east_1.png",
+      "approved_signal_32/walk_east_2.png",
+      "approved_signal_32/walk_east_3.png",
+      "approved_signal_32/walk_east_4.png",
+      "approved_signal_32/walk_east_5.png",
+      "approved_signal_32/walk_east_6.png"
+    ],
+    "approved_signal_32.walk.west": [
+      "approved_signal_32/walk_west_1.png",
+      "approved_signal_32/walk_west_2.png",
+      "approved_signal_32/walk_west_3.png",
+      "approved_signal_32/walk_west_4.png",
+      "approved_signal_32/walk_west_5.png",
+      "approved_signal_32/walk_west_6.png"
+    ],
+    "approved_signal_32.type.north": [
+      "approved_signal_32/type_north_1.png",
+      "approved_signal_32/type_north_2.png",
+      "approved_signal_32/type_north_3.png",
+      "approved_signal_32/type_north_4.png"
+    ],
+    "approved_signal_33.rot.north": [
+      "approved_signal_33/rot_north.png"
+    ],
+    "approved_signal_33.rot.south": [
+      "approved_signal_33/rot_south.png"
+    ],
+    "approved_signal_33.rot.east": [
+      "approved_signal_33/rot_east.png"
+    ],
+    "approved_signal_33.rot.west": [
+      "approved_signal_33/rot_west.png"
+    ],
+    "approved_signal_33.sit.north": [
+      "approved_signal_33/sit_north_4.png"
+    ],
+    "approved_signal_33.sit.south": [
+      "approved_signal_33/sit_south_4.png"
+    ],
+    "approved_signal_33.walk.east": [
+      "approved_signal_33/walk_east_1.png",
+      "approved_signal_33/walk_east_2.png",
+      "approved_signal_33/walk_east_3.png",
+      "approved_signal_33/walk_east_4.png",
+      "approved_signal_33/walk_east_5.png",
+      "approved_signal_33/walk_east_6.png"
+    ],
+    "approved_signal_33.walk.west": [
+      "approved_signal_33/walk_west_1.png",
+      "approved_signal_33/walk_west_2.png",
+      "approved_signal_33/walk_west_3.png",
+      "approved_signal_33/walk_west_4.png",
+      "approved_signal_33/walk_west_5.png",
+      "approved_signal_33/walk_west_6.png"
+    ],
+    "approved_signal_33.type.north": [
+      "approved_signal_33/type_north_1.png",
+      "approved_signal_33/type_north_2.png",
+      "approved_signal_33/type_north_3.png",
+      "approved_signal_33/type_north_4.png"
+    ],
+    "approved_signal_34.rot.north": [
+      "approved_signal_34/rot_north.png"
+    ],
+    "approved_signal_34.rot.south": [
+      "approved_signal_34/rot_south.png"
+    ],
+    "approved_signal_34.rot.east": [
+      "approved_signal_34/rot_east.png"
+    ],
+    "approved_signal_34.rot.west": [
+      "approved_signal_34/rot_west.png"
+    ],
+    "approved_signal_34.sit.north": [
+      "approved_signal_34/sit_north_4.png"
+    ],
+    "approved_signal_34.sit.south": [
+      "approved_signal_34/sit_south_4.png"
+    ],
+    "approved_signal_34.walk.east": [
+      "approved_signal_34/walk_east_1.png",
+      "approved_signal_34/walk_east_2.png",
+      "approved_signal_34/walk_east_3.png",
+      "approved_signal_34/walk_east_4.png",
+      "approved_signal_34/walk_east_5.png",
+      "approved_signal_34/walk_east_6.png"
+    ],
+    "approved_signal_34.walk.west": [
+      "approved_signal_34/walk_west_1.png",
+      "approved_signal_34/walk_west_2.png",
+      "approved_signal_34/walk_west_3.png",
+      "approved_signal_34/walk_west_4.png",
+      "approved_signal_34/walk_west_5.png",
+      "approved_signal_34/walk_west_6.png"
+    ],
+    "approved_signal_34.type.north": [
+      "approved_signal_34/type_north_1.png",
+      "approved_signal_34/type_north_2.png",
+      "approved_signal_34/type_north_3.png",
+      "approved_signal_34/type_north_4.png"
+    ],
+    "approved_signal_35.rot.north": [
+      "approved_signal_35/rot_north.png"
+    ],
+    "approved_signal_35.rot.south": [
+      "approved_signal_35/rot_south.png"
+    ],
+    "approved_signal_35.rot.east": [
+      "approved_signal_35/rot_east.png"
+    ],
+    "approved_signal_35.rot.west": [
+      "approved_signal_35/rot_west.png"
+    ],
+    "approved_signal_35.sit.north": [
+      "approved_signal_35/sit_north_4.png"
+    ],
+    "approved_signal_35.sit.south": [
+      "approved_signal_35/sit_south_4.png"
+    ],
+    "approved_signal_35.walk.east": [
+      "approved_signal_35/walk_east_1.png",
+      "approved_signal_35/walk_east_2.png",
+      "approved_signal_35/walk_east_3.png",
+      "approved_signal_35/walk_east_4.png",
+      "approved_signal_35/walk_east_5.png",
+      "approved_signal_35/walk_east_6.png"
+    ],
+    "approved_signal_35.walk.west": [
+      "approved_signal_35/walk_west_1.png",
+      "approved_signal_35/walk_west_2.png",
+      "approved_signal_35/walk_west_3.png",
+      "approved_signal_35/walk_west_4.png",
+      "approved_signal_35/walk_west_5.png",
+      "approved_signal_35/walk_west_6.png"
+    ],
+    "approved_signal_35.type.north": [
+      "approved_signal_35/type_north_1.png",
+      "approved_signal_35/type_north_2.png",
+      "approved_signal_35/type_north_3.png",
+      "approved_signal_35/type_north_4.png"
+    ],
+    "approved_signal_36.rot.north": [
+      "approved_signal_36/rot_north.png"
+    ],
+    "approved_signal_36.rot.south": [
+      "approved_signal_36/rot_south.png"
+    ],
+    "approved_signal_36.rot.east": [
+      "approved_signal_36/rot_east.png"
+    ],
+    "approved_signal_36.rot.west": [
+      "approved_signal_36/rot_west.png"
+    ],
+    "approved_signal_36.sit.north": [
+      "approved_signal_36/sit_north_4.png"
+    ],
+    "approved_signal_36.sit.south": [
+      "approved_signal_36/sit_south_4.png"
+    ],
+    "approved_signal_36.walk.east": [
+      "approved_signal_36/walk_east_1.png",
+      "approved_signal_36/walk_east_2.png",
+      "approved_signal_36/walk_east_3.png",
+      "approved_signal_36/walk_east_4.png",
+      "approved_signal_36/walk_east_5.png",
+      "approved_signal_36/walk_east_6.png"
+    ],
+    "approved_signal_36.walk.west": [
+      "approved_signal_36/walk_west_1.png",
+      "approved_signal_36/walk_west_2.png",
+      "approved_signal_36/walk_west_3.png",
+      "approved_signal_36/walk_west_4.png",
+      "approved_signal_36/walk_west_5.png",
+      "approved_signal_36/walk_west_6.png"
+    ],
+    "approved_signal_36.type.north": [
+      "approved_signal_36/type_north_1.png",
+      "approved_signal_36/type_north_2.png",
+      "approved_signal_36/type_north_3.png",
+      "approved_signal_36/type_north_4.png"
+    ],
+    "approved_signal_37.rot.north": [
+      "approved_signal_37/rot_north.png"
+    ],
+    "approved_signal_37.rot.south": [
+      "approved_signal_37/rot_south.png"
+    ],
+    "approved_signal_37.rot.east": [
+      "approved_signal_37/rot_east.png"
+    ],
+    "approved_signal_37.rot.west": [
+      "approved_signal_37/rot_west.png"
+    ],
+    "approved_signal_37.sit.north": [
+      "approved_signal_37/sit_north_4.png"
+    ],
+    "approved_signal_37.sit.south": [
+      "approved_signal_37/sit_south_4.png"
+    ],
+    "approved_signal_37.walk.east": [
+      "approved_signal_37/walk_east_1.png",
+      "approved_signal_37/walk_east_2.png",
+      "approved_signal_37/walk_east_3.png",
+      "approved_signal_37/walk_east_4.png",
+      "approved_signal_37/walk_east_5.png",
+      "approved_signal_37/walk_east_6.png"
+    ],
+    "approved_signal_37.walk.west": [
+      "approved_signal_37/walk_west_1.png",
+      "approved_signal_37/walk_west_2.png",
+      "approved_signal_37/walk_west_3.png",
+      "approved_signal_37/walk_west_4.png",
+      "approved_signal_37/walk_west_5.png",
+      "approved_signal_37/walk_west_6.png"
+    ],
+    "approved_signal_37.type.north": [
+      "approved_signal_37/type_north_1.png",
+      "approved_signal_37/type_north_2.png",
+      "approved_signal_37/type_north_3.png",
+      "approved_signal_37/type_north_4.png"
+    ],
+    "approved_signal_38.rot.north": [
+      "approved_signal_38/rot_north.png"
+    ],
+    "approved_signal_38.rot.south": [
+      "approved_signal_38/rot_south.png"
+    ],
+    "approved_signal_38.rot.east": [
+      "approved_signal_38/rot_east.png"
+    ],
+    "approved_signal_38.rot.west": [
+      "approved_signal_38/rot_west.png"
+    ],
+    "approved_signal_38.sit.north": [
+      "approved_signal_38/sit_north_4.png"
+    ],
+    "approved_signal_38.sit.south": [
+      "approved_signal_38/sit_south_4.png"
+    ],
+    "approved_signal_38.walk.east": [
+      "approved_signal_38/walk_east_1.png",
+      "approved_signal_38/walk_east_2.png",
+      "approved_signal_38/walk_east_3.png",
+      "approved_signal_38/walk_east_4.png",
+      "approved_signal_38/walk_east_5.png",
+      "approved_signal_38/walk_east_6.png"
+    ],
+    "approved_signal_38.walk.west": [
+      "approved_signal_38/walk_west_1.png",
+      "approved_signal_38/walk_west_2.png",
+      "approved_signal_38/walk_west_3.png",
+      "approved_signal_38/walk_west_4.png",
+      "approved_signal_38/walk_west_5.png",
+      "approved_signal_38/walk_west_6.png"
+    ],
+    "approved_signal_38.type.north": [
+      "approved_signal_38/type_north_1.png",
+      "approved_signal_38/type_north_2.png",
+      "approved_signal_38/type_north_3.png",
+      "approved_signal_38/type_north_4.png"
+    ],
+    "approved_signal_39.rot.north": [
+      "approved_signal_39/rot_north.png"
+    ],
+    "approved_signal_39.rot.south": [
+      "approved_signal_39/rot_south.png"
+    ],
+    "approved_signal_39.rot.east": [
+      "approved_signal_39/rot_east.png"
+    ],
+    "approved_signal_39.rot.west": [
+      "approved_signal_39/rot_west.png"
+    ],
+    "approved_signal_39.sit.north": [
+      "approved_signal_39/sit_north_4.png"
+    ],
+    "approved_signal_39.sit.south": [
+      "approved_signal_39/sit_south_4.png"
+    ],
+    "approved_signal_39.walk.east": [
+      "approved_signal_39/walk_east_1.png",
+      "approved_signal_39/walk_east_2.png",
+      "approved_signal_39/walk_east_3.png",
+      "approved_signal_39/walk_east_4.png",
+      "approved_signal_39/walk_east_5.png",
+      "approved_signal_39/walk_east_6.png"
+    ],
+    "approved_signal_39.walk.west": [
+      "approved_signal_39/walk_west_1.png",
+      "approved_signal_39/walk_west_2.png",
+      "approved_signal_39/walk_west_3.png",
+      "approved_signal_39/walk_west_4.png",
+      "approved_signal_39/walk_west_5.png",
+      "approved_signal_39/walk_west_6.png"
+    ],
+    "approved_signal_39.type.north": [
+      "approved_signal_39/type_north_1.png",
+      "approved_signal_39/type_north_2.png",
+      "approved_signal_39/type_north_3.png",
+      "approved_signal_39/type_north_4.png"
+    ],
+    "approved_signal_40.rot.north": [
+      "approved_signal_40/rot_north.png"
+    ],
+    "approved_signal_40.rot.south": [
+      "approved_signal_40/rot_south.png"
+    ],
+    "approved_signal_40.rot.east": [
+      "approved_signal_40/rot_east.png"
+    ],
+    "approved_signal_40.rot.west": [
+      "approved_signal_40/rot_west.png"
+    ],
+    "approved_signal_40.sit.north": [
+      "approved_signal_40/sit_north_4.png"
+    ],
+    "approved_signal_40.sit.south": [
+      "approved_signal_40/sit_south_4.png"
+    ],
+    "approved_signal_40.walk.east": [
+      "approved_signal_40/walk_east_1.png",
+      "approved_signal_40/walk_east_2.png",
+      "approved_signal_40/walk_east_3.png",
+      "approved_signal_40/walk_east_4.png",
+      "approved_signal_40/walk_east_5.png",
+      "approved_signal_40/walk_east_6.png"
+    ],
+    "approved_signal_40.walk.west": [
+      "approved_signal_40/walk_west_1.png",
+      "approved_signal_40/walk_west_2.png",
+      "approved_signal_40/walk_west_3.png",
+      "approved_signal_40/walk_west_4.png",
+      "approved_signal_40/walk_west_5.png",
+      "approved_signal_40/walk_west_6.png"
+    ],
+    "approved_signal_40.type.north": [
+      "approved_signal_40/type_north_1.png",
+      "approved_signal_40/type_north_2.png",
+      "approved_signal_40/type_north_3.png",
+      "approved_signal_40/type_north_4.png"
+    ],
+    "approved_signal_41.rot.north": [
+      "approved_signal_41/rot_north.png"
+    ],
+    "approved_signal_41.rot.south": [
+      "approved_signal_41/rot_south.png"
+    ],
+    "approved_signal_41.rot.east": [
+      "approved_signal_41/rot_east.png"
+    ],
+    "approved_signal_41.rot.west": [
+      "approved_signal_41/rot_west.png"
+    ],
+    "approved_signal_41.sit.north": [
+      "approved_signal_41/sit_north_4.png"
+    ],
+    "approved_signal_41.sit.south": [
+      "approved_signal_41/sit_south_4.png"
+    ],
+    "approved_signal_41.walk.east": [
+      "approved_signal_41/walk_east_1.png",
+      "approved_signal_41/walk_east_2.png",
+      "approved_signal_41/walk_east_3.png",
+      "approved_signal_41/walk_east_4.png",
+      "approved_signal_41/walk_east_5.png",
+      "approved_signal_41/walk_east_6.png"
+    ],
+    "approved_signal_41.walk.west": [
+      "approved_signal_41/walk_west_1.png",
+      "approved_signal_41/walk_west_2.png",
+      "approved_signal_41/walk_west_3.png",
+      "approved_signal_41/walk_west_4.png",
+      "approved_signal_41/walk_west_5.png",
+      "approved_signal_41/walk_west_6.png"
+    ],
+    "approved_signal_41.type.north": [
+      "approved_signal_41/type_north_1.png",
+      "approved_signal_41/type_north_2.png",
+      "approved_signal_41/type_north_3.png",
+      "approved_signal_41/type_north_4.png"
+    ],
+    "approved_signal_42.rot.north": [
+      "approved_signal_42/rot_north.png"
+    ],
+    "approved_signal_42.rot.south": [
+      "approved_signal_42/rot_south.png"
+    ],
+    "approved_signal_42.rot.east": [
+      "approved_signal_42/rot_east.png"
+    ],
+    "approved_signal_42.rot.west": [
+      "approved_signal_42/rot_west.png"
+    ],
+    "approved_signal_42.sit.north": [
+      "approved_signal_42/sit_north_4.png"
+    ],
+    "approved_signal_42.sit.south": [
+      "approved_signal_42/sit_south_4.png"
+    ],
+    "approved_signal_42.walk.east": [
+      "approved_signal_42/walk_east_1.png",
+      "approved_signal_42/walk_east_2.png",
+      "approved_signal_42/walk_east_3.png",
+      "approved_signal_42/walk_east_4.png",
+      "approved_signal_42/walk_east_5.png",
+      "approved_signal_42/walk_east_6.png"
+    ],
+    "approved_signal_42.walk.west": [
+      "approved_signal_42/walk_west_1.png",
+      "approved_signal_42/walk_west_2.png",
+      "approved_signal_42/walk_west_3.png",
+      "approved_signal_42/walk_west_4.png",
+      "approved_signal_42/walk_west_5.png",
+      "approved_signal_42/walk_west_6.png"
+    ],
+    "approved_signal_42.type.north": [
+      "approved_signal_42/type_north_1.png",
+      "approved_signal_42/type_north_2.png",
+      "approved_signal_42/type_north_3.png",
+      "approved_signal_42/type_north_4.png"
+    ],
+    "approved_signal_43.rot.north": [
+      "approved_signal_43/rot_north.png"
+    ],
+    "approved_signal_43.rot.south": [
+      "approved_signal_43/rot_south.png"
+    ],
+    "approved_signal_43.rot.east": [
+      "approved_signal_43/rot_east.png"
+    ],
+    "approved_signal_43.rot.west": [
+      "approved_signal_43/rot_west.png"
+    ],
+    "approved_signal_43.sit.north": [
+      "approved_signal_43/sit_north_4.png"
+    ],
+    "approved_signal_43.sit.south": [
+      "approved_signal_43/sit_south_4.png"
+    ],
+    "approved_signal_43.walk.east": [
+      "approved_signal_43/walk_east_1.png",
+      "approved_signal_43/walk_east_2.png",
+      "approved_signal_43/walk_east_3.png",
+      "approved_signal_43/walk_east_4.png",
+      "approved_signal_43/walk_east_5.png",
+      "approved_signal_43/walk_east_6.png"
+    ],
+    "approved_signal_43.walk.west": [
+      "approved_signal_43/walk_west_1.png",
+      "approved_signal_43/walk_west_2.png",
+      "approved_signal_43/walk_west_3.png",
+      "approved_signal_43/walk_west_4.png",
+      "approved_signal_43/walk_west_5.png",
+      "approved_signal_43/walk_west_6.png"
+    ],
+    "approved_signal_43.type.north": [
+      "approved_signal_43/type_north_1.png",
+      "approved_signal_43/type_north_2.png",
+      "approved_signal_43/type_north_3.png",
+      "approved_signal_43/type_north_4.png"
+    ],
+    "approved_signal_44.rot.north": [
+      "approved_signal_44/rot_north.png"
+    ],
+    "approved_signal_44.rot.south": [
+      "approved_signal_44/rot_south.png"
+    ],
+    "approved_signal_44.rot.east": [
+      "approved_signal_44/rot_east.png"
+    ],
+    "approved_signal_44.rot.west": [
+      "approved_signal_44/rot_west.png"
+    ],
+    "approved_signal_44.sit.north": [
+      "approved_signal_44/sit_north_4.png"
+    ],
+    "approved_signal_44.sit.south": [
+      "approved_signal_44/sit_south_4.png"
+    ],
+    "approved_signal_44.walk.east": [
+      "approved_signal_44/walk_east_1.png",
+      "approved_signal_44/walk_east_2.png",
+      "approved_signal_44/walk_east_3.png",
+      "approved_signal_44/walk_east_4.png",
+      "approved_signal_44/walk_east_5.png",
+      "approved_signal_44/walk_east_6.png"
+    ],
+    "approved_signal_44.walk.west": [
+      "approved_signal_44/walk_west_1.png",
+      "approved_signal_44/walk_west_2.png",
+      "approved_signal_44/walk_west_3.png",
+      "approved_signal_44/walk_west_4.png",
+      "approved_signal_44/walk_west_5.png",
+      "approved_signal_44/walk_west_6.png"
+    ],
+    "approved_signal_44.type.north": [
+      "approved_signal_44/type_north_1.png",
+      "approved_signal_44/type_north_2.png",
+      "approved_signal_44/type_north_3.png",
+      "approved_signal_44/type_north_4.png"
+    ],
+    "approved_signal_45.rot.north": [
+      "approved_signal_45/rot_north.png"
+    ],
+    "approved_signal_45.rot.south": [
+      "approved_signal_45/rot_south.png"
+    ],
+    "approved_signal_45.rot.east": [
+      "approved_signal_45/rot_east.png"
+    ],
+    "approved_signal_45.rot.west": [
+      "approved_signal_45/rot_west.png"
+    ],
+    "approved_signal_45.sit.north": [
+      "approved_signal_45/sit_north_4.png"
+    ],
+    "approved_signal_45.sit.south": [
+      "approved_signal_45/sit_south_4.png"
+    ],
+    "approved_signal_45.walk.east": [
+      "approved_signal_45/walk_east_1.png",
+      "approved_signal_45/walk_east_2.png",
+      "approved_signal_45/walk_east_3.png",
+      "approved_signal_45/walk_east_4.png",
+      "approved_signal_45/walk_east_5.png",
+      "approved_signal_45/walk_east_6.png"
+    ],
+    "approved_signal_45.walk.west": [
+      "approved_signal_45/walk_west_1.png",
+      "approved_signal_45/walk_west_2.png",
+      "approved_signal_45/walk_west_3.png",
+      "approved_signal_45/walk_west_4.png",
+      "approved_signal_45/walk_west_5.png",
+      "approved_signal_45/walk_west_6.png"
+    ],
+    "approved_signal_45.type.north": [
+      "approved_signal_45/type_north_1.png",
+      "approved_signal_45/type_north_2.png",
+      "approved_signal_45/type_north_3.png",
+      "approved_signal_45/type_north_4.png"
+    ],
+    "approved_signal_46.rot.north": [
+      "approved_signal_46/rot_north.png"
+    ],
+    "approved_signal_46.rot.south": [
+      "approved_signal_46/rot_south.png"
+    ],
+    "approved_signal_46.rot.east": [
+      "approved_signal_46/rot_east.png"
+    ],
+    "approved_signal_46.rot.west": [
+      "approved_signal_46/rot_west.png"
+    ],
+    "approved_signal_46.sit.north": [
+      "approved_signal_46/sit_north_4.png"
+    ],
+    "approved_signal_46.sit.south": [
+      "approved_signal_46/sit_south_4.png"
+    ],
+    "approved_signal_46.walk.east": [
+      "approved_signal_46/walk_east_1.png",
+      "approved_signal_46/walk_east_2.png",
+      "approved_signal_46/walk_east_3.png",
+      "approved_signal_46/walk_east_4.png",
+      "approved_signal_46/walk_east_5.png",
+      "approved_signal_46/walk_east_6.png"
+    ],
+    "approved_signal_46.walk.west": [
+      "approved_signal_46/walk_west_1.png",
+      "approved_signal_46/walk_west_2.png",
+      "approved_signal_46/walk_west_3.png",
+      "approved_signal_46/walk_west_4.png",
+      "approved_signal_46/walk_west_5.png",
+      "approved_signal_46/walk_west_6.png"
+    ],
+    "approved_signal_46.type.north": [
+      "approved_signal_46/type_north_1.png",
+      "approved_signal_46/type_north_2.png",
+      "approved_signal_46/type_north_3.png",
+      "approved_signal_46/type_north_4.png"
+    ],
+    "approved_signal_47.rot.north": [
+      "approved_signal_47/rot_north.png"
+    ],
+    "approved_signal_47.rot.south": [
+      "approved_signal_47/rot_south.png"
+    ],
+    "approved_signal_47.rot.east": [
+      "approved_signal_47/rot_east.png"
+    ],
+    "approved_signal_47.rot.west": [
+      "approved_signal_47/rot_west.png"
+    ],
+    "approved_signal_47.sit.north": [
+      "approved_signal_47/sit_north_4.png"
+    ],
+    "approved_signal_47.sit.south": [
+      "approved_signal_47/sit_south_4.png"
+    ],
+    "approved_signal_47.walk.east": [
+      "approved_signal_47/walk_east_1.png",
+      "approved_signal_47/walk_east_2.png",
+      "approved_signal_47/walk_east_3.png",
+      "approved_signal_47/walk_east_4.png",
+      "approved_signal_47/walk_east_5.png",
+      "approved_signal_47/walk_east_6.png"
+    ],
+    "approved_signal_47.walk.west": [
+      "approved_signal_47/walk_west_1.png",
+      "approved_signal_47/walk_west_2.png",
+      "approved_signal_47/walk_west_3.png",
+      "approved_signal_47/walk_west_4.png",
+      "approved_signal_47/walk_west_5.png",
+      "approved_signal_47/walk_west_6.png"
+    ],
+    "approved_signal_47.type.north": [
+      "approved_signal_47/type_north_1.png",
+      "approved_signal_47/type_north_2.png",
+      "approved_signal_47/type_north_3.png",
+      "approved_signal_47/type_north_4.png"
+    ],
+    "approved_signal_48.rot.north": [
+      "approved_signal_48/rot_north.png"
+    ],
+    "approved_signal_48.rot.south": [
+      "approved_signal_48/rot_south.png"
+    ],
+    "approved_signal_48.rot.east": [
+      "approved_signal_48/rot_east.png"
+    ],
+    "approved_signal_48.rot.west": [
+      "approved_signal_48/rot_west.png"
+    ],
+    "approved_signal_48.sit.north": [
+      "approved_signal_48/sit_north_4.png"
+    ],
+    "approved_signal_48.sit.south": [
+      "approved_signal_48/sit_south_4.png"
+    ],
+    "approved_signal_48.walk.east": [
+      "approved_signal_48/walk_east_1.png",
+      "approved_signal_48/walk_east_2.png",
+      "approved_signal_48/walk_east_3.png",
+      "approved_signal_48/walk_east_4.png",
+      "approved_signal_48/walk_east_5.png",
+      "approved_signal_48/walk_east_6.png"
+    ],
+    "approved_signal_48.walk.west": [
+      "approved_signal_48/walk_west_1.png",
+      "approved_signal_48/walk_west_2.png",
+      "approved_signal_48/walk_west_3.png",
+      "approved_signal_48/walk_west_4.png",
+      "approved_signal_48/walk_west_5.png",
+      "approved_signal_48/walk_west_6.png"
+    ],
+    "approved_signal_48.type.north": [
+      "approved_signal_48/type_north_1.png",
+      "approved_signal_48/type_north_2.png",
+      "approved_signal_48/type_north_3.png",
+      "approved_signal_48/type_north_4.png"
+    ],
+    "approved_signal_49.rot.north": [
+      "approved_signal_49/rot_north.png"
+    ],
+    "approved_signal_49.rot.south": [
+      "approved_signal_49/rot_south.png"
+    ],
+    "approved_signal_49.rot.east": [
+      "approved_signal_49/rot_east.png"
+    ],
+    "approved_signal_49.rot.west": [
+      "approved_signal_49/rot_west.png"
+    ],
+    "approved_signal_49.sit.north": [
+      "approved_signal_49/sit_north_4.png"
+    ],
+    "approved_signal_49.sit.south": [
+      "approved_signal_49/sit_south_4.png"
+    ],
+    "approved_signal_49.walk.east": [
+      "approved_signal_49/walk_east_1.png",
+      "approved_signal_49/walk_east_2.png",
+      "approved_signal_49/walk_east_3.png",
+      "approved_signal_49/walk_east_4.png",
+      "approved_signal_49/walk_east_5.png",
+      "approved_signal_49/walk_east_6.png"
+    ],
+    "approved_signal_49.walk.west": [
+      "approved_signal_49/walk_west_1.png",
+      "approved_signal_49/walk_west_2.png",
+      "approved_signal_49/walk_west_3.png",
+      "approved_signal_49/walk_west_4.png",
+      "approved_signal_49/walk_west_5.png",
+      "approved_signal_49/walk_west_6.png"
+    ],
+    "approved_signal_49.type.north": [
+      "approved_signal_49/type_north_1.png",
+      "approved_signal_49/type_north_2.png",
+      "approved_signal_49/type_north_3.png",
+      "approved_signal_49/type_north_4.png"
+    ],
+    "approved_signal_50.rot.north": [
+      "approved_signal_50/rot_north.png"
+    ],
+    "approved_signal_50.rot.south": [
+      "approved_signal_50/rot_south.png"
+    ],
+    "approved_signal_50.rot.east": [
+      "approved_signal_50/rot_east.png"
+    ],
+    "approved_signal_50.rot.west": [
+      "approved_signal_50/rot_west.png"
+    ],
+    "approved_signal_50.sit.north": [
+      "approved_signal_50/sit_north_4.png"
+    ],
+    "approved_signal_50.sit.south": [
+      "approved_signal_50/sit_south_4.png"
+    ],
+    "approved_signal_50.walk.east": [
+      "approved_signal_50/walk_east_1.png",
+      "approved_signal_50/walk_east_2.png",
+      "approved_signal_50/walk_east_3.png",
+      "approved_signal_50/walk_east_4.png",
+      "approved_signal_50/walk_east_5.png",
+      "approved_signal_50/walk_east_6.png"
+    ],
+    "approved_signal_50.walk.west": [
+      "approved_signal_50/walk_west_1.png",
+      "approved_signal_50/walk_west_2.png",
+      "approved_signal_50/walk_west_3.png",
+      "approved_signal_50/walk_west_4.png",
+      "approved_signal_50/walk_west_5.png",
+      "approved_signal_50/walk_west_6.png"
+    ],
+    "approved_signal_50.type.north": [
+      "approved_signal_50/type_north_1.png",
+      "approved_signal_50/type_north_2.png",
+      "approved_signal_50/type_north_3.png",
+      "approved_signal_50/type_north_4.png"
+    ],
+    "approved_signal_51.rot.north": [
+      "approved_signal_51/rot_north.png"
+    ],
+    "approved_signal_51.rot.south": [
+      "approved_signal_51/rot_south.png"
+    ],
+    "approved_signal_51.rot.east": [
+      "approved_signal_51/rot_east.png"
+    ],
+    "approved_signal_51.rot.west": [
+      "approved_signal_51/rot_west.png"
+    ],
+    "approved_signal_51.sit.north": [
+      "approved_signal_51/sit_north_4.png"
+    ],
+    "approved_signal_51.sit.south": [
+      "approved_signal_51/sit_south_4.png"
+    ],
+    "approved_signal_51.walk.east": [
+      "approved_signal_51/walk_east_1.png",
+      "approved_signal_51/walk_east_2.png",
+      "approved_signal_51/walk_east_3.png",
+      "approved_signal_51/walk_east_4.png",
+      "approved_signal_51/walk_east_5.png",
+      "approved_signal_51/walk_east_6.png"
+    ],
+    "approved_signal_51.walk.west": [
+      "approved_signal_51/walk_west_1.png",
+      "approved_signal_51/walk_west_2.png",
+      "approved_signal_51/walk_west_3.png",
+      "approved_signal_51/walk_west_4.png",
+      "approved_signal_51/walk_west_5.png",
+      "approved_signal_51/walk_west_6.png"
+    ],
+    "approved_signal_51.type.north": [
+      "approved_signal_51/type_north_1.png",
+      "approved_signal_51/type_north_2.png",
+      "approved_signal_51/type_north_3.png",
+      "approved_signal_51/type_north_4.png"
+    ],
+    "approved_signal_52.rot.north": [
+      "approved_signal_52/rot_north.png"
+    ],
+    "approved_signal_52.rot.south": [
+      "approved_signal_52/rot_south.png"
+    ],
+    "approved_signal_52.rot.east": [
+      "approved_signal_52/rot_east.png"
+    ],
+    "approved_signal_52.rot.west": [
+      "approved_signal_52/rot_west.png"
+    ],
+    "approved_signal_52.sit.north": [
+      "approved_signal_52/sit_north_4.png"
+    ],
+    "approved_signal_52.sit.south": [
+      "approved_signal_52/sit_south_4.png"
+    ],
+    "approved_signal_52.walk.east": [
+      "approved_signal_52/walk_east_1.png",
+      "approved_signal_52/walk_east_2.png",
+      "approved_signal_52/walk_east_3.png",
+      "approved_signal_52/walk_east_4.png",
+      "approved_signal_52/walk_east_5.png",
+      "approved_signal_52/walk_east_6.png"
+    ],
+    "approved_signal_52.walk.west": [
+      "approved_signal_52/walk_west_1.png",
+      "approved_signal_52/walk_west_2.png",
+      "approved_signal_52/walk_west_3.png",
+      "approved_signal_52/walk_west_4.png",
+      "approved_signal_52/walk_west_5.png",
+      "approved_signal_52/walk_west_6.png"
+    ],
+    "approved_signal_52.type.north": [
+      "approved_signal_52/type_north_1.png",
+      "approved_signal_52/type_north_2.png",
+      "approved_signal_52/type_north_3.png",
+      "approved_signal_52/type_north_4.png"
+    ],
+    "approved_signal_53.rot.north": [
+      "approved_signal_53/rot_north.png"
+    ],
+    "approved_signal_53.rot.south": [
+      "approved_signal_53/rot_south.png"
+    ],
+    "approved_signal_53.rot.east": [
+      "approved_signal_53/rot_east.png"
+    ],
+    "approved_signal_53.rot.west": [
+      "approved_signal_53/rot_west.png"
+    ],
+    "approved_signal_53.sit.north": [
+      "approved_signal_53/sit_north_4.png"
+    ],
+    "approved_signal_53.sit.south": [
+      "approved_signal_53/sit_south_4.png"
+    ],
+    "approved_signal_53.walk.east": [
+      "approved_signal_53/walk_east_1.png",
+      "approved_signal_53/walk_east_2.png",
+      "approved_signal_53/walk_east_3.png",
+      "approved_signal_53/walk_east_4.png",
+      "approved_signal_53/walk_east_5.png",
+      "approved_signal_53/walk_east_6.png"
+    ],
+    "approved_signal_53.walk.west": [
+      "approved_signal_53/walk_west_1.png",
+      "approved_signal_53/walk_west_2.png",
+      "approved_signal_53/walk_west_3.png",
+      "approved_signal_53/walk_west_4.png",
+      "approved_signal_53/walk_west_5.png",
+      "approved_signal_53/walk_west_6.png"
+    ],
+    "approved_signal_53.type.north": [
+      "approved_signal_53/type_north_1.png",
+      "approved_signal_53/type_north_2.png",
+      "approved_signal_53/type_north_3.png",
+      "approved_signal_53/type_north_4.png"
+    ]
+  }
+}

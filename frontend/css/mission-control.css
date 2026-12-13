@@ -1,0 +1,84 @@
+/* Shared palette and local harness controls. Keep the station's game typography
+   on instruments and use system text for long labels, paths and descriptions. */
+#topbar #mc-launch { display: none; }
+body:not(.hud-mode) #screen-game.active:not(.cinema):has(> .sy-stage-3d) #topbar #mc-launch,
+#chat-inputrow .mc-route:not([hidden]) {
+  display: flex; align-items: center; gap: 8px; grid-column: 1 / -1;
+}
+#topbar #mc-launch, #chat-inputrow .mc-route button, #setup-harness, dialog.mc-dialog,
+dialog.mc-dialog :is(button, input, h2, p, strong, small, div, span) {
+  font: 500 13px/1.45 system-ui, sans-serif; letter-spacing: normal;
+  text-transform: none; text-shadow: none; color: inherit;
+}
+#topbar #mc-launch, #chat-inputrow .mc-route button, #setup-harness, dialog.mc-dialog button {
+  border: 1px solid #35435a; border-radius: 7px; box-shadow: none; background: #182131;
+  color: #e2eaf8; cursor: pointer; padding: 7px 12px; white-space: nowrap;
+}
+#topbar #mc-launch { flex-shrink: 0; margin-inline: 5px; font-weight: 600; }
+#mc-launch kbd { font: 12px system-ui; color: #a8b8ce; border-left: 1px solid #445065; padding-left: 8px; }
+#mc-launch .mc-signal { width: 7px; height: 7px; border-radius: 50%; background: #8496b2; }
+#mc-launch.mc-running .mc-signal { background: #92e1c1; }
+#mc-launch.mc-alert .mc-signal { background: #ffcd72; }
+#mc-launch .mc-count:empty, #chat-inputrow.mc-external :is(#model-dock-toggle, #model-dock, #chat-attach),
+#chat-inputrow .mc-route [hidden], #chat-inputrow .mc-route[hidden] { display: none !important; }
+#chat-inputrow .mc-route { justify-content: space-between; margin: 0; min-width: 0; }
+#chat-inputrow .mc-route button { font-size: 12px; padding: 3px 7px; overflow: hidden; text-overflow: ellipsis; }
+#chat-inputrow .mc-route .mc-routing { background: transparent; border-color: transparent; padding-inline: 3px; color: #bfd0e5; }
+#chat-inputrow.mc-external .mc-route .mc-routing { color: #94e1c6; }
+#chat-inputrow .mc-route .mc-enable { font-weight: 600; color: #ffda89; flex-shrink: 0; }
+#setup-harness { display: block; margin: 12px auto; }
+#topbar #mc-launch:hover, #chat-inputrow .mc-route button:hover, #setup-harness:hover,
+dialog.mc-dialog button:hover:not(:disabled), dialog.mc-dialog .mc-item:hover {
+  border-color: #7e95b4; background: #23324a; color: #fff;
+}
+dialog.mc-dialog {
+  color-scheme: dark; color: #edf3ff; background: #101724; border: 1px solid #40526b;
+  border-radius: 15px; width: min(540px, 94vw); max-height: min(86dvh, 790px); padding: 0; margin: auto;
+  overflow-y: auto; box-shadow: 0 24px 100px #000a; text-align: left;
+}
+dialog.mc-dialog::backdrop { background: #030810ad; backdrop-filter: blur(5px); }
+dialog.mc-dialog .mc-panel { padding: clamp(14px, 3vw, 24px); }
+dialog.mc-dialog :is(.mc-heading, .mc-footer, .mc-option, .mc-item) {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+dialog.mc-dialog .mc-heading { margin-bottom: 14px; }
+dialog.mc-dialog h2 { margin: 2px 0 0; font-size: 23px; font-weight: 650; letter-spacing: -.6px; }
+dialog.mc-dialog .mc-kicker { text-transform: uppercase; font-size: 10px; font-weight: 700; letter-spacing: 1.9px; color: #99d8c9; }
+dialog.mc-dialog .mc-close { width: 32px; height: 32px; padding: 0; font-size: 21px; }
+dialog.mc-dialog .mc-note { color: #b4c3da; margin: 12px 0; }
+dialog.mc-dialog .mc-footer { border-top: 1px solid #304058; padding-top: 14px; margin-top: 16px; flex-wrap: wrap; }
+dialog.mc-dialog .mc-footer span, dialog.mc-dialog small { color: #9babc2; font-size: 12px; }
+dialog.mc-dialog .mc-options { display: grid; gap: 6px; }
+dialog.mc-dialog .mc-option { text-align: left; width: 100%; white-space: normal; }
+dialog.mc-dialog .mc-option:disabled { cursor: default; opacity: .63; }
+dialog.mc-dialog .mc-option[aria-pressed=true] { border-color: #69b7a7; background: #163432; }
+dialog.mc-dialog .mc-monogram { width: 30px; text-align: center; font: 600 17px monospace; color: #a7cfef; }
+dialog.mc-dialog .mc-option-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+dialog.mc-dialog strong { font-weight: 600; display: block; }
+dialog.mc-dialog .mc-state { font-size: 12px; color: #8be3c5; }
+dialog.mc-dialog button:disabled .mc-state { color: #c4cbd7; }
+dialog.mc-dialog .mc-find {
+  background: #090f19; border: 1px solid #445873; padding: 12px; border-radius: 7px; width: 100%; font-size: 15px;
+}
+dialog.mc-dialog :focus-visible, :is(#setup-harness, #mc-launch, #harness-picker, #harness-model-picker):focus-visible {
+  outline: 2px solid #9fcbff; outline-offset: 2px;
+}
+#mc-results { overflow-y: auto; height: min(410px, 46dvh); margin: 14px -6px 0; padding-inline: 6px; }
+#mc-results .mc-kicker { margin: 12px 6px 6px; }
+#mc-results .mc-item { padding: 10px; border-radius: 7px; cursor: pointer; }
+#mc-results .mc-item[aria-selected=true] { background: #263952; box-shadow: inset 3px 0 #98daca; }
+#mc-results :is(strong, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#mc-results small { max-width: 48%; }
+@media (max-width: 1000px) {
+  #mc-launch kbd, #mc-launch .mc-signal { display: none; }
+  #topbar #mc-launch { margin: 0; padding-inline: 6px; font-size: 12px; }
+}
+
+#chat-inputrow.mc-external .mc-route { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+#chat-inputrow.mc-external .mc-route .mc-routing { text-align: left; }
+#chat-inputrow.mc-external .mc-route .mc-model { min-width: 0; text-align: right; padding: 5px 8px; }
+#chat-inputrow.mc-external .mc-route .mc-enable { grid-column: 1 / -1; }
+dialog.mc-dialog .mc-models { margin-top: 14px; max-height: min(42dvh, 390px); overflow-y: auto; padding: 4px; }
+dialog.mc-dialog .mc-models button { min-height: 42px; }
+dialog.mc-dialog .mc-models .mc-option-copy { font: 500 13px/1.45 ui-monospace, monospace; }
+dialog.mc-dialog .mc-models button[aria-pressed=false] small { color: #afc1d9; }

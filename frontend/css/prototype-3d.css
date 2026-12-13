@@ -1,0 +1,549 @@
+/* SWITCHYARD — prototype-3d.css : Dark-chrome phosphor hardware HUD for the Phase 1
+   Real-Time 3D Three.js station vertical slice.
+   Reuses css/style.css (VT323 font, phosphor palette vars, scanline layer) and
+   css/vector.css (--vx-* dark-chrome chassis, neon double-line, grain, rivets). */
+
+/* Cyan phosphor theme matching Switchyard's 3D console screen identity (#4ecedd) */
+body.theme-cyan {
+  --ph: #4ecedd;
+  --ph-bright: #d4f8fc;
+  --ph-dim: #248a99;
+  --ph-faint: #082830;
+  --ink: #021318;
+  --ph-glow: rgba(78, 206, 221, 0.48);
+  --ph-glow2: rgba(78, 206, 221, 0.14);
+  --bg: #010406;
+  --panel: rgba(2, 13, 18, 0.94);
+  --panel2: #041922;
+  --warn: #ffc861;
+  --text: #a2e2ea;
+  --gold: #f2b354;
+  --ph-rgb: 78, 206, 221;
+  --ph-bright-rgb: 212, 248, 252;
+  --gold-rgb: 242, 179, 84;
+}
+
+/* Keep the full-page CRT vignette subtle so 3D PBR space & corners never crush */
+body.proto-3d {
+  --page-vignette: 0.22;
+  overflow: hidden;
+  background: #020306;
+}
+
+/* ============================================================
+   SHELL — dark-chrome chassis framing the 3D vector monitor
+   ============================================================ */
+#proto-shell {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 48px minmax(0, 1fr) 46px;
+  gap: 8px;
+  width: 100vw;
+  height: 100vh;
+  padding: 8px 10px;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 70% 45% at 50% -10%, rgba(var(--ph-rgb), 0.14), transparent 70%),
+    radial-gradient(ellipse 60% 35% at 50% 110%, rgba(var(--ph-rgb), 0.10), transparent 70%),
+    var(--vx-grain),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.42) 0 2px, rgba(255, 255, 255, 0.04) 2px 3px, transparent 3px 7px),
+    linear-gradient(180deg, var(--vx-metal) 0%, var(--vx-metal-lo) 48%, var(--vx-metal-lo) 58%, var(--vx-metal) 100%);
+}
+
+/* ============================================================
+   TOP HARDWARE INSTRUMENT BAR & BOTTOM DOCK — molded steel rails
+   ============================================================ */
+#proto-topbar,
+#proto-bottombar {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  max-width: 100%;
+  gap: 7px;
+  padding: 0 20px;
+  border: 1px solid #000;
+  border-radius: 0;
+  background:
+    var(--vx-rivet) left 9px center / 9px 9px no-repeat,
+    var(--vx-rivet) right 9px center / 9px 9px no-repeat,
+    linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03) 16%, transparent 45%, rgba(0, 0, 0, 0.16) 60%, rgba(0, 0, 0, 0.38) 100%),
+    var(--vx-grain),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, var(--vx-metal-hi), var(--vx-metal) 48%, var(--vx-metal-lo));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.78),
+    0 0 0 1px rgba(0, 0, 0, 0.7),
+    0 4px 12px rgba(0, 0, 0, 0.65);
+}
+
+@supports (corner-shape: bevel) {
+  #proto-topbar { border-radius: 0 0 14px 14px; corner-shape: bevel; }
+  #proto-bottombar { border-radius: 14px 14px 0 0; corner-shape: bevel; }
+}
+
+/* Phosphor light pipe along each rail's working edge */
+#proto-topbar::after,
+#proto-bottombar::after {
+  content: '';
+  display: block;
+  position: absolute;
+  left: 36px;
+  right: 36px;
+  height: 2px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--vx-line) 8%, var(--vx-node) 50%, var(--vx-line) 92%, transparent);
+  box-shadow: 0 0 6px 1px rgba(var(--ph-rgb), 0.8), 0 0 14px rgba(var(--ph-rgb), 0.35);
+}
+#proto-topbar::after { bottom: 3px; }
+#proto-bottombar::after { top: 3px; }
+
+.ptb-left,
+.ptb-right {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.ptb-brand {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* Authentic masked Switchyard wordmark (zero glow per Andrew's matte logo rule) */
+.ptb-wordmark.logo-img {
+  height: 19px;
+  aspect-ratio: 542 / 100;
+  background-color: var(--ph);
+}
+
+.ptb-sep-dot {
+  color: var(--vx-line-mid);
+  font-size: 15px;
+}
+
+.ptb-badge {
+  font-size: 14px;
+  letter-spacing: 1.6px;
+  color: var(--vx-core);
+  text-shadow: 0 0 6px rgba(var(--ph-rgb), 0.55);
+  white-space: nowrap;
+}
+
+.ptb-divider,
+.pbb-divider {
+  width: 1px;
+  height: 24px;
+  flex-shrink: 0;
+  background: linear-gradient(180deg, transparent, var(--vx-line-dim) 22%, var(--vx-line-mid) 50%, var(--vx-line-dim) 78%, transparent);
+}
+
+/* Recessed LCD instrument wells */
+.ptb-well {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid #000;
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.34) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse 90% 130% at 50% 0%, rgba(var(--ph-rgb), 0.18), transparent 72%),
+    var(--vx-well);
+  box-shadow:
+    inset 0 2px 7px rgba(0, 0, 0, 0.95),
+    inset 0 0 0 1px var(--vx-line-dim),
+    0 1px 0 rgba(255, 255, 255, 0.08);
+  white-space: nowrap;
+}
+
+.ptb-live-dot {
+  width: 6px;
+  height: 6px;
+  background: var(--vx-node);
+  box-shadow: 0 0 6px rgba(var(--ph-rgb), 0.95);
+  animation: pulse 1.8s steps(6, jump-none) infinite;
+  flex-shrink: 0;
+}
+
+.ptb-val {
+  font-size: 13.5px;
+  letter-spacing: 1.1px;
+  color: var(--vx-node);
+  text-shadow: 0 0 6px rgba(var(--ph-rgb), 0.8);
+}
+
+.ptb-stats-well .ptb-val {
+  font-size: 13px;
+  letter-spacing: 1px;
+  color: var(--vx-core);
+  text-shadow: 0 0 4px rgba(var(--ph-rgb), 0.45);
+}
+
+/* Hardware keycap groups */
+.ptb-group,
+.pbb-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.ptb-grp-lbl,
+.pbb-lbl {
+  font-size: 11.5px;
+  letter-spacing: 1.4px;
+  color: var(--vx-line-mid);
+  text-shadow: none;
+  margin-right: 1px;
+  white-space: nowrap;
+}
+
+/* Molded console keycaps — state change on hover, never bloom (Andrew's matte law) */
+.ptb-key,
+.pbb-key {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 25px;
+  padding: 0 7px;
+  font-family: inherit;
+  font-size: 13px;
+  letter-spacing: 1px;
+  color: var(--ph);
+  cursor: pointer;
+  border: 1px solid #000;
+  border-radius: 0;
+  background: linear-gradient(180deg, var(--vx-metal-hi), var(--vx-metal) 58%, var(--vx-metal-lo));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.6),
+    0 1px 0 rgba(255, 255, 255, 0.05),
+    0 2px 4px rgba(0, 0, 0, 0.5);
+  text-shadow: 0 0 5px rgba(var(--ph-rgb), 0.55);
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+  white-space: nowrap;
+}
+
+@supports (corner-shape: bevel) {
+  .ptb-key,
+  .pbb-key { border-radius: 7px 0 7px 0; corner-shape: bevel; }
+}
+
+.ptb-key:is(:hover, :focus-visible),
+.pbb-key:is(:hover, :focus-visible) {
+  outline: none;
+  color: var(--vx-node);
+  border-color: var(--vx-line-mid);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--vx-metal-hi) 80%, var(--ph)), var(--vx-metal) 58%, var(--vx-metal-lo));
+}
+
+.ptb-key.on,
+.pbb-key.on,
+.ptb-key[aria-pressed="true"],
+.pbb-key[aria-pressed="true"] {
+  color: var(--vx-node);
+  border-color: var(--vx-line);
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.28) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, rgba(var(--ph-rgb), 0.36), rgba(var(--ph-rgb), 0.12));
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.72),
+    inset 0 -2px 0 var(--vx-node),
+    0 1px 0 rgba(255, 255, 255, 0.06);
+  text-shadow: var(--vx-title-glow);
+}
+
+.ptb-key:active,
+.pbb-key:active {
+  transform: translateY(1px);
+}
+
+/* Phosphor theme swatch dots */
+.ptb-dot {
+  width: 7px;
+  height: 7px;
+  display: inline-block;
+  border: 1px solid rgba(0, 0, 0, 0.8);
+}
+.ptb-dot-amber { background: #ffaa33; box-shadow: 0 0 5px rgba(255, 170, 51, 0.85); }
+.ptb-dot-cyan  { background: #4ecedd; box-shadow: 0 0 5px rgba(78, 206, 221, 0.85); }
+.ptb-dot-green { background: #3dff70; box-shadow: 0 0 5px rgba(61, 255, 112, 0.85); }
+
+/* Bottom dock centers its five control banks cleanly on a single row */
+#proto-bottombar {
+  justify-content: center;
+  gap: 6px;
+  padding: 0 18px;
+}
+
+#proto-bottombar .pbb-group {
+  gap: 3px;
+}
+
+#proto-bottombar .pbb-key {
+  padding: 0 6px;
+  font-size: 12.5px;
+  letter-spacing: 0.9px;
+}
+
+/* Ensure projected orchestration overlays sit cleanly inside #stage-wrap */
+body.proto-3d #stage-3d-overlays {
+  z-index: 9;
+}
+
+/* ============================================================
+   3D MONITOR VIEWPORT — vector screen frame + overlays
+   ============================================================ */
+#stage-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: #020409;
+  box-shadow:
+    0 0 0 1px var(--vx-core),
+    0 0 0 2px rgba(var(--ph-rgb), 0.85),
+    0 0 10px 2px rgba(var(--ph-rgb), 0.38),
+    0 0 26px 4px rgba(var(--ph-rgb), 0.14);
+}
+
+/* Inner hairline frame + four corner vector nodes */
+#stage-wrap::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--vx-node), var(--vx-node)) 0 0 / 5px 5px no-repeat,
+    linear-gradient(var(--vx-node), var(--vx-node)) 100% 0 / 5px 5px no-repeat,
+    linear-gradient(var(--vx-node), var(--vx-node)) 0 100% / 5px 5px no-repeat,
+    linear-gradient(var(--vx-node), var(--vx-node)) 100% 100% / 5px 5px no-repeat;
+  box-shadow:
+    inset 0 0 0 3px rgba(0, 0, 0, 0.88),
+    inset 0 0 0 4px rgba(var(--ph-rgb), 0.42);
+}
+
+#stage-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+}
+
+#stage-canvas.is-hover-interactive {
+  cursor: pointer;
+}
+
+/* Thin vector viewfinder corner brackets */
+.proto-viewfinder {
+  position: absolute;
+  inset: 14px;
+  z-index: 4;
+  pointer-events: none;
+}
+.proto-viewfinder .vf-c {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border-color: rgba(var(--ph-bright-rgb), 0.55);
+  border-style: solid;
+  border-width: 0;
+  filter: drop-shadow(0 0 4px rgba(var(--ph-rgb), 0.5));
+}
+.proto-viewfinder .vf-tl { top: 0; left: 0; border-top-width: 1.5px; border-left-width: 1.5px; }
+.proto-viewfinder .vf-tr { top: 0; right: 0; border-top-width: 1.5px; border-right-width: 1.5px; }
+.proto-viewfinder .vf-bl { bottom: 0; left: 0; border-bottom-width: 1.5px; border-left-width: 1.5px; }
+.proto-viewfinder .vf-br { bottom: 0; right: 0; border-bottom-width: 1.5px; border-right-width: 1.5px; }
+
+/* ============================================================
+   3D-TO-2D PROJECTED HUD OVERLAYS
+   ============================================================ */
+#hud-overlays {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* Live Cadet overhead status badge */
+.hud-cadet-badge {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px 2px 8px;
+  font-size: 14px;
+  letter-spacing: 2px;
+  line-height: 1.15;
+  color: var(--vx-node);
+  white-space: nowrap;
+  border: 1px solid var(--vx-line);
+  background:
+    linear-gradient(var(--vx-node), var(--vx-node)) 0 0 / 4px 4px no-repeat,
+    rgba(2, 5, 11, 0.88);
+  box-shadow:
+    inset 0 0 0 2px #000,
+    inset 0 0 0 3px var(--vx-hair),
+    0 0 10px rgba(var(--ph-rgb), 0.35),
+    0 4px 12px rgba(0, 0, 0, 0.72);
+  text-shadow: 0 0 6px rgba(var(--ph-rgb), 0.75);
+  transform: translate3d(-9999px, -9999px, 0);
+  will-change: transform;
+}
+
+.hud-cadet-dot {
+  width: 6px;
+  height: 6px;
+  background: var(--ph);
+  box-shadow: 0 0 6px rgba(var(--ph-rgb), 0.9);
+  flex-shrink: 0;
+}
+
+.hud-cadet-badge[data-mode="work"] {
+  border-color: #4ecedd;
+  color: #d8fbff;
+  box-shadow:
+    inset 0 0 0 2px #000,
+    inset 0 0 0 3px rgba(78, 206, 221, 0.28),
+    0 0 12px rgba(78, 206, 221, 0.45),
+    0 4px 12px rgba(0, 0, 0, 0.75);
+  text-shadow: 0 0 6px rgba(78, 206, 221, 0.85);
+}
+
+.hud-cadet-badge[data-mode="work"] .hud-cadet-dot {
+  background: #4ecedd;
+  box-shadow: 0 0 7px rgba(78, 206, 221, 1);
+  animation: pulse 0.9s steps(4, jump-none) infinite;
+}
+
+.hud-cadet-badge[data-mode="walk"] .hud-cadet-dot {
+  background: var(--ok);
+  box-shadow: 0 0 7px rgba(var(--ok-rgb), 0.95);
+}
+
+/* Prop hover nameplate glance — Switchyard law: tiny nameplate glance, never a window */
+.hud-nameplate {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 10px;
+  font-size: 14px;
+  letter-spacing: 2px;
+  line-height: 1.15;
+  color: var(--vx-core);
+  white-space: nowrap;
+  border: 1px solid var(--vx-line);
+  background:
+    linear-gradient(var(--vx-node), var(--vx-node)) 0 0 / 4px 4px no-repeat,
+    linear-gradient(var(--vx-node), var(--vx-node)) 100% 100% / 4px 4px no-repeat,
+    rgba(2, 4, 10, 0.92);
+  box-shadow:
+    inset 0 0 0 2px #000,
+    inset 0 0 0 3px var(--vx-hair),
+    0 0 12px rgba(var(--ph-rgb), 0.34),
+    0 6px 18px rgba(0, 0, 0, 0.78);
+  transform: translate3d(-9999px, -9999px, 0);
+  will-change: transform;
+}
+
+.hud-np-title {
+  color: var(--vx-node);
+  text-shadow: 0 0 6px rgba(var(--ph-rgb), 0.8);
+}
+
+.hud-np-cap {
+  font-size: 12px;
+  letter-spacing: 2px;
+  color: #4ecedd;
+  padding-left: 8px;
+  border-left: 1px solid var(--vx-line-dim);
+  text-shadow: 0 0 5px rgba(78, 206, 221, 0.65);
+}
+
+/* Subtle bottom-left control hint */
+.proto-hint {
+  position: absolute;
+  left: 22px;
+  bottom: 18px;
+  z-index: 7;
+  pointer-events: none;
+  padding: 3px 10px;
+  font-size: 13px;
+  letter-spacing: 2px;
+  color: rgba(var(--ph-bright-rgb), 0.76);
+  background: rgba(2, 5, 11, 0.72);
+  border: 1px solid var(--vx-line-dim);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.85);
+  text-shadow: none;
+}
+
+/* Context-loss / status banner */
+.proto-banner {
+  position: absolute;
+  top: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  padding: 6px 16px;
+  font-size: 15px;
+  letter-spacing: 2.5px;
+  color: var(--warn);
+  background: rgba(8, 5, 2, 0.92);
+  border: 1px solid var(--warn);
+  box-shadow: 0 0 14px rgba(255, 211, 74, 0.35);
+}
+
+/* ============================================================
+   RESPONSIVE TIGHTENING (1280px and narrower)
+   ============================================================ */
+@media (max-width: 1320px) {
+  #proto-topbar,
+  #proto-bottombar {
+    padding: 0 18px;
+    gap: 8px;
+  }
+  .ptb-key,
+  .pbb-key {
+    padding: 0 8px;
+    font-size: 13px;
+    letter-spacing: 1.4px;
+  }
+  .ptb-grp-lbl,
+  .pbb-lbl {
+    display: none;
+  }
+}
+
+@media (max-width: 1080px) {
+  .ptb-stats-well {
+    display: none;
+  }
+  .ptb-badge {
+    display: none;
+  }
+  .ptb-sep-dot {
+    display: none;
+  }
+}
