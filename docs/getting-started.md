@@ -28,6 +28,12 @@ Leave this terminal open. It runs the local server and may show short-lived conf
 
 An approval covers the child process. A CLI can use its own tools and permissions throughout that run. See [how routing works](harnesses.md).
 
+## Set a Night Shift limit
+
+Under **Settings → Autonomy → Pace**, choose how many Night Shift jobs the workspace can start per day. Standard allows 3, Extended allows 12, and Max allows 24. Raising the limit keeps the jobs already counted today. The counter resets at midnight on the host clock.
+
+Night Shift checks for work about every 45 minutes while you are away. Increasing the limit can use more tokens. It leaves approvals, the emergency stop, and scheduled routines unchanged.
+
 ## Return to your work
 
 Stop the server with **Ctrl+C**. From the same checkout, run `npm start` again and open the same browser address. Your browser stores preferences such as the selected harness. The host stores workspace data separately.

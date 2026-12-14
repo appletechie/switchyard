@@ -13,6 +13,7 @@ services:
     stop_grace_period: 30s
     security_opt:
       - no-new-privileges:true
+      - seccomp=./deploy/chromium-seccomp.json
     cap_drop: [ALL]
     environment:
       SWITCHYARD_CONNECTOR_ENCRYPTION_KEY: "${SWITCHYARD_CONNECTOR_ENCRYPTION_KEY:?Set a stable 32-byte hex key}"

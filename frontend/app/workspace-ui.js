@@ -8432,12 +8432,13 @@ const WorkspaceUI = typeof document === 'undefined' ? {} : (() => {
         '<button class="set-theme" data-reach="sandbox" data-tip="build &amp; write locally — nothing leaves the machine">LOCAL ONLY</button>' +
         '<button class="set-theme" data-reach="reach" data-tip="the highest rung: unattended actions may leave the machine — send, publish, or contact external services">SEND &amp; PUBLISH</button>' +
       '</div>' +
-      '<div class="set-sub"><span class="set-sub-k">PACE</span><span class="set-sub-d">how many unattended jobs per day</span></div>' +
+      '<div class="set-sub"><span class="set-sub-k">PACE</span><span class="set-sub-d">daily Night Shift limit shared across the workspace</span></div>' +
       '<div class="set-themes" id="auto-pace">' +
-        '<button class="set-theme" data-pace="1" title="one small job a day">LIGHT</button>' +
-        '<button class="set-theme" data-pace="3" title="a few small jobs a day — the default">STANDARD</button>' +
-        '<button class="set-theme" data-pace="6" title="a busier station — up to 6 jobs a day">BUSY</button>' +
-        '<button class="set-theme" data-pace="12" title="as much as it&#39;s allowed — up to 12 jobs a day">MAX</button>' +
+        '<button class="set-theme" data-pace="1" title="1 job per day">LIGHT</button>' +
+        '<button class="set-theme" data-pace="3" title="Up to 3 jobs per day (default)">STANDARD</button>' +
+        '<button class="set-theme" data-pace="6" title="Up to 6 jobs per day">BUSY</button>' +
+        '<button class="set-theme" data-pace="12" title="Up to 12 jobs per day">EXTENDED</button>' +
+        '<button class="set-theme" data-pace="' + Autonomy.LEASH_MAX + '" title="Up to ' + Autonomy.LEASH_MAX + ' jobs per day. Higher limits can use more tokens.">MAX</button>' +
       '</div>' +
       // DIRECTION (autonomy-tuning 2026-07-17) — the dial says HOW MUCH it may run on its own; this block says
       // WHERE that work should go. Same server truth the away status below reads (GET/POST/DELETE
@@ -9339,7 +9340,11 @@ const WorkspaceUI = typeof document === 'undefined' ? {} : (() => {
         const sync = AutonomyStore.status();
         if (initWrap) initWrap.querySelectorAll('[data-init]').forEach(x => x.classList.toggle('sel', sync.loaded && x.dataset.init === a.initiative));
         if (reachWrap) reachWrap.querySelectorAll('[data-reach]').forEach(x => x.classList.toggle('sel', sync.loaded && x.dataset.reach === a.reach));
-        if (paceWrap) paceWrap.querySelectorAll('[data-pace]').forEach(x => x.classList.toggle('sel', sync.loaded && Number(x.dataset.pace) === a.leashPerDay));
+        if (paceWrap) paceWrap.querySelectorAll('[data-pace]').forEach(x => {
+          const selected = sync.loaded && Number(x.dataset.pace) === a.leashPerDay;
+          x.classList.toggle('sel', selected);
+          x.setAttribute('aria-pressed', String(selected));
+        });
         for (const wrap of [initWrap, reachWrap, paceWrap]) if (wrap) wrap.querySelectorAll('button').forEach(x => { x.disabled = sync.pending; });
         if (autoDesc) { autoDesc.setAttribute('role', 'status'); autoDesc.textContent = sync.pending ? 'Confirming autonomy settings…' : (sync.error ? sync.error.replace(/([^.!?…])s*$/, '$1.') + (sync.loaded ? ' Current setting: ' + AutonomyStore.describe() : ' Reopen this panel to retry.') : sync.loaded ? AutonomyStore.describe() : 'Autonomy settings have not been confirmed.'); }
         try { paintEarned(a); } catch (_) {}   // GROWTH Tier 3: the EARNED badge on an earned rung
