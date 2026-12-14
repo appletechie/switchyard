@@ -74,4 +74,30 @@ function summarize(rows, loops, now = Date.now()) {
   return counts;
 }
 
-module.exports = { summarize };
+// Normal chains must wait for every dependency. The local review's job is to
+// report missing inputs. Never make that exception for a privileged run.
+function isReview(job) {
+  return !!job && job.deliver === 'local' && !job.script && !job.noAgent &&
+    !job.unattendedGrants?.length && String(job.prompt).includes('[operations-review]');
+}
+
+function inputFor(job, src, id, count, scrub, now = Date.now()) {
+  const review = isReview(job);
+  if (!src && !review) throw new Error('upstream routine ' + id + ' does not exist');
+  const text = String(src?.lastOutput || '').trim();
+  const missing = src?.lastStatus !== 'ok' || !text || text === '[SILENT]';
+  if (!review) {
+    if (missing) throw new Error('upstream routine ' + (src.name || id) + ' has no successful output');
+    return scrub(String(src.lastOutput));
+  }
+  const date = Date.parse(src?.lastRunAt);
+  if (missing || !Number.isFinite(date) || date > now) return 'MISSING — no successful dated output. Report the gap.';
+  const stamp = new Date(date).toISOString();
+  if (now - date > 7 * 86400000) return 'STALE — last output ' + stamp + '. Excluded from the review.';
+  // Share the 24k context allowance. One long report must not crowd out a
+  // later failure. The host still wraps every block as untrusted data.
+  const clean = scrub(text), cap = Math.floor(24000 / count) - 100;
+  return 'Recorded ' + stamp + '\n' + clean.slice(0, cap) + (clean.length > cap ? '\n[truncated]' : '');
+}
+
+module.exports = { summarize, isReview, inputFor };
