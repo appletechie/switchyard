@@ -18,9 +18,10 @@ services:
           result.rendered = !!page.ok && JSON.stringify(page).includes('Example Domain');
           if (!result.rendered) result.page = String(page.reason || 'unavailable').slice(0,140);
           save();
-          const lookup = await reader.search('USPS postal explorer Notice 123');
+          const web = require('./sidecar/tools/builtin/web').makeWebTools({reader});
+          const lookup = await web.webSearch('USPS postal explorer Notice 123');
           result.searchHits = lookup.results?.length || 0;
-          result.engine = lookup.engine;
+          result.engine = lookup.source;
           result.relevant = !!lookup.results?.some(r => new URL(r.url).hostname.endsWith('.usps.com'));
           if (!result.searchHits) result.search = String(lookup.reason || 'empty').slice(0,140);
           save();

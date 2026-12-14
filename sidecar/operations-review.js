@@ -4,10 +4,11 @@ const { unavailable } = require('./loopjob');
 
 // Keep file names, tool arguments, source contents and user text out of the
 // aggregate. Repeated writes are review signals, never proof of duplication.
-function summarize(rows, loops, now = Date.now()) {
+function summarize(rows, loops, now = Date.now(), startedAt = now) {
   const since = now - 86400000;
   const counts = {
     since, through: now, sampleLimit: 500, sampleLimited: rows.length > 500,
+    sinceRestart: { since: Math.max(since, startedAt), searches: 0, searchesWithResults: 0, navigations: 0, failedNavigations: 0 },
     runs: 0, succeeded: 0, unmetered: 0, tokens: 0, durationMs: 0,
     calls: 0, failedCalls: 0, searches: 0, throttled: 0, searchesWithResults: 0,
     fetches: 0, unavailableFetches: 0, navigations: 0, failedNavigations: 0,
@@ -31,11 +32,14 @@ function summarize(rows, loops, now = Date.now()) {
       if (!t) continue;
       counts.calls++;
       if (t.ok === false || t.isError) counts.failedCalls++;
+      const recent = (t.startedAt || r.startedAt || r.ts) >= counts.sinceRestart.since;
       if (t.name === 'web_search') {
+        if (recent) counts.sinceRestart.searches++;
         research = true;
         counts.searches++;
         if (/^engines throttled/i.test(t.summary)) counts.throttled++;
         if (!unavailable(t) && /^[1-9]\d* result/i.test(t.summary)) {
+          if (recent) counts.sinceRestart.searchesWithResults++;
           counts.searchesWithResults++;
           hit = true;
         }
@@ -46,7 +50,11 @@ function summarize(rows, loops, now = Date.now()) {
         else if (t.ok && /^[1-9]\d* chars/i.test(t.summary)) hit = true;
       } else if (t.name === 'browser_navigate') {
         counts.navigations++;
-        if (unavailable(t)) counts.failedNavigations++;
+        if (recent) counts.sinceRestart.navigations++;
+        if (unavailable(t)) {
+          counts.failedNavigations++;
+          if (recent) counts.sinceRestart.failedNavigations++;
+        }
       }
     }
     if (research && !hit) counts.researchWithoutHits++;
@@ -91,6 +99,10 @@ function inputFor(job, src, id, count, scrub, now = Date.now()) {
     return scrub(String(src.lastOutput));
   }
   const date = Date.parse(src?.lastRunAt);
+  if (src && !src.lastRunAt && !src.lastStatus) {
+    const next = Date.parse(src.nextRunAt);
+    return 'MISSING — no recorded run yet.' + (Number.isFinite(next) ? ' Next scheduled ' + new Date(next).toISOString() + '.' : '');
+  }
   if (missing || !Number.isFinite(date) || date > now) return 'MISSING — no successful dated output. Report the gap.';
   const stamp = new Date(date).toISOString();
   if (now - date > 7 * 86400000) return 'STALE — last output ' + stamp + '. Excluded from the review.';
