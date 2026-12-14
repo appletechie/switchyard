@@ -1,0 +1,57 @@
+services:
+  switchyard:
+    build: .
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 30s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    environment:
+      SWITCHYARD_CONNECTOR_ENCRYPTION_KEY: "${SWITCHYARD_CONNECTOR_ENCRYPTION_KEY:?Set a stable 32-byte hex key}"
+      SWITCHYARD_BROWSER_DOWNLOAD: "0"
+      SWITCHYARD_DESK_CODE_TO_LOG: "1"
+    volumes:
+      - home:/home/node
+    ports:
+      - "${SWITCHYARD_BIND_IP:?Set the private host IP}:18787:8080"
+    labels:
+      traefik.enable: "false"
+    logging:
+      options:
+        max-size: "5m"
+        max-file: "3"
+
+  gateway:
+    image: docker.io/library/caddy:2-alpine
+    restart: unless-stopped
+    user: "1000:1000"
+    read_only: true
+    tmpfs:
+      - /tmp:size=8m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    network_mode: service:switchyard
+    depends_on:
+      switchyard:
+        condition: service_healthy
+        restart: true
+    environment:
+      XDG_DATA_HOME: /tmp
+      XDG_CONFIG_HOME: /tmp
+      SWITCHYARD_SITE: "${SWITCHYARD_SITE:?Set the browser hostname and port}"
+      SWITCHYARD_HASH_B64: "${SWITCHYARD_HASH_B64:?Supply an encoded bcrypt password hash}"
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        export SWITCHYARD_HASH="$$(printf '%s' "$$SWITCHYARD_HASH_B64" | base64 -d)"
+        test -n "$$SWITCHYARD_HASH"
+        exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+    labels:
+      traefik.enable: "false"
+
+volumes:
+  home:

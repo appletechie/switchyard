@@ -21,7 +21,7 @@ services:
     volumes:
       - home:/home/node
     ports:
-      - "${SWITCHYARD_BIND_IP:?Set the private host IP}:8787:8080"
+      - "${SWITCHYARD_BIND_IP:?Set the private host IP}:18787:8080"
     labels:
       traefik.enable: "false"
     logging:
