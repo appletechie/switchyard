@@ -78,3 +78,11 @@ If checks fail, revert the change in Git and redeploy the previous configuration
 Local harnesses still share the app's user, network and home, including CLI sign-ins. Treat them as one trust boundary. Binding the browser port to Tailscale controls incoming access. It does not filter outbound connections. Even an [internal Docker bridge](https://docs.docker.com/engine/network/port-publishing/#gateway-modes) may expose services on the host.
 
 For untrusted tasks, use separate workers with private workspaces, scoped credentials, individual resource and storage limits, and restricted outbound access. Keep the Docker socket, controller home and connector key out of those workers. Every execution path, including shell, terminal and background jobs, needs the same isolation. If a worker stops, its tasks should stop with it.
+
+## Research and scheduled reviews
+
+The runtime ships with [sandboxed Chromium](../deploy/README.md). Keep the Compose file and the seccomp profile together. A working health endpoint only confirms the controller responds. Test a public page and a search in staging too. External sites can still decline requests. A refused search is recorded as a tool failure.
+
+A loop can report a missing input by starting a line with `BLOCKED:`. This pauses it for review. An empty digest with an unresolved lookup, navigation or file write failure also pauses. After correcting the cause, resume the loop from the Loops window. A completed check with zero findings still counts toward convergence.
+
+Include `[operations-review]` in a local routine prompt without unattended grants to receive a 24-hour summary. The authenticated `GET /api/operations/review` endpoint provides the same counters. The sample covers up to 500 retained runs, including background work. It counts tool failures, search results, unavailable pages, repeated workshop file names, tokens and elapsed run time. File names and message text stay out of the summary. A repeated file can indicate an intentional revision. A retrieved page alone establishes no factual claim. Provider costs are unknown for unmetered runs.

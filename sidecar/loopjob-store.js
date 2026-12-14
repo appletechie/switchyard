@@ -46,7 +46,7 @@
 
    An Iteration:
      { n, runId, startedAt, endedAt,
-       outcome:'running'|'candidate'|'noop'|'red'|'failed'|'unfinished'|'cancelled',   (unfinished: unfinishedAs = the run's outcome, review r8)
+       outcome:'running'|'candidate'|'noop'|'blocked'|'red'|'failed'|'unfinished'|'cancelled',   (unfinished: unfinishedAs = the run's outcome, review r8)
        title, summary, commit, files:[{path,bytes}], usd, error,
        check: { passed, summary, note, tampered, tamperedPaths, trusted, gitProven } | null,
        verdict:'approved'|'rejected'|'discarded'|null, verdictNote, verdictAt }
@@ -375,7 +375,7 @@
       // into the next iteration (carrying the failure output) instead of asking the Commander to approve
       // something the project's own tests reject. This is the difference between a feedback loop and a retry.
       else if (chk && !chk.passed) outcome = 'red';
-      else outcome = LJ.nextOutcomeFor(result.text);
+      else outcome = LJ.nextOutcomeFor(result.text, result.toolTrace);
 
       const usd = posNumOr(result.usd, 0);
       const settled = Object.assign({}, its[idx], {
@@ -387,7 +387,7 @@
         commit: result.commit != null ? str(result.commit, 80) : null,
         files: normFiles(result.files),
         usd: usd,
-        error: ok ? null : (result.error != null ? str(result.error, NOTE_CAP) : (cancelled ? 'cancelled' : 'error')),
+        error: outcome === 'blocked' ? 'Review the missing evidence or failed tool before resuming.' : ok ? null : (result.error != null ? str(result.error, NOTE_CAP) : (cancelled ? 'cancelled' : 'error')),
         // the parsed report for this pass. Stored rather than re-derived, because `summary` is truncated and
         // the DIGEST line lives at the END of the reply — re-parsing it later would read a cut-off string.
         digest: (ok && !cancelled) ? LJ.readDigest(result.text) : null,
@@ -443,6 +443,13 @@
         return next;
       }
 
+      if (outcome === 'blocked') {
+        next.state = 'paused';
+        next.enabled = false;
+        next.dryStreak = 0;
+        next.stopReason = 'Blocked. ' + settled.error;
+        return next;
+      }
       if (outcome === 'red') {
         next.redStreak = (loop.redStreak || 0) + 1;
         next.failStreak = 0; next.unfinishedStreak = 0; next.dryStreak = 0;

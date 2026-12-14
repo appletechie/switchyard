@@ -25,7 +25,7 @@
      stackedAbove(loop, n)         -> Iteration[]        // un-approved candidates built ON TOP of iteration n
      rollBudgetDay(loop, ctx)      -> loop               // reset the daily spend bucket on a new UTC day
      budgetLeft(loop, ctx)         -> number | null      // remaining daily USD headroom (null = ungoverned)
-     nextOutcomeFor(text)          -> 'noop' | 'candidate'  // did the model declare convergence?
+     nextOutcomeFor(text, trace)   -> 'noop' | 'candidate' | 'blocked'  // did the model declare convergence?
      digest(loop, ctx)             -> string             // the LEDGER BLOCK injected into the next iteration
      summarize(loop, ctx)          -> {...}              // a UI-shaped status projection (truthful-telemetry safe)
 
@@ -271,12 +271,25 @@
      filed digest reporting zero findings, or the NOTHING-TO-DO override. Convergence is never inferred from a
      short reply or an empty diff, because "the agent said little" and "there is nothing left to do" are
      different facts and only one of them is provable from the transcript. */
-  function nextOutcomeFor(text) {
+  // A provider may report an inaccessible source as a successful tool call.
+  // Never treat the absence of evidence in a failed lookup as convergence.
+  function unavailable(t) {
+    return t.ok === false || !!t.isError ||
+      /^(?:engines throttled|site declined|dead link|rate-limited|redirect loop|domain not found|site outage|no readable text|0 chars via)/i.test(t.summary || '');
+  }
+
+  function nextOutcomeFor(text, trace) {
     const s = String(text == null ? '' : text);
-    if (NOTHING_MARK.test(s)) return 'noop';
+    if (/^\s*(?:\*\*)?BLOCKED(?:\*\*)?\s*:/im.test(s)) return 'blocked';
     const d = readDigest(s);
-    if (d.filed && d.count === 0) return 'noop';
-    return 'candidate';
+    if (!NOTHING_MARK.test(s) && !(d.filed && d.count === 0)) return 'candidate';
+    const pending = new Set();
+    for (const t of Array.isArray(trace) ? trace : []) {
+      if (!t || !/^(?:browser_navigate|web_search|web_fetch|fs_write|fs_edit)$/.test(t.name)) continue;
+      if (unavailable(t)) pending.add(t.name);
+      else if (t.ok === true) pending.delete(t.name);
+    }
+    return pending.size ? 'blocked' : 'noop';
   }
 
   /* digest — the LEDGER BLOCK handed to the next iteration. This is the single highest-leverage function in
@@ -479,6 +492,7 @@
     stackedAbove: stackedAbove,
     rollBudgetDay: rollBudgetDay,
     budgetLeft: budgetLeft,
+    unavailable: unavailable,
     nextOutcomeFor: nextOutcomeFor,
     readDigest: readDigest,
     digest: digest,

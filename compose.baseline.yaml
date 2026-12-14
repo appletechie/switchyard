@@ -3,6 +3,13 @@ services:
     build: .
     restart: unless-stopped
     init: true
+    # Shared budget for the controller and its local harness processes.
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,mode=1777,nosuid,nodev
+    cpus: 2.0
+    mem_limit: 2g
+    pids_limit: 256
     stop_grace_period: 30s
     security_opt:
       - no-new-privileges:true

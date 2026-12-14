@@ -10,10 +10,11 @@ COPY deploy/harnesses/package*.json ./
 RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 
 FROM docker.io/library/node:22-bookworm-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates git openssh-client ripgrep libgomp1 \
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates git openssh-client ripgrep libgomp1 chromium fonts-liberation \
     && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production \
     HOME=/home/node \
+    SWITCHYARD_BROWSER_HEADLESS=1 \
     SWITCHYARD_PORT=8787 \
     SWITCHYARD_WORKSPACES=/home/node/.local/share/Switchyard/workspaces \
     PATH="/home/node/.local/bin:/opt/harnesses/node_modules/.bin:${PATH}"

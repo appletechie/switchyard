@@ -228,7 +228,8 @@
       };
       const rowOf = (r) => {
         const m = r.verdict ? (mark[r.verdict] || ['·', 'var(--ph-dim)']) : null;
-        const what = r.outcome === 'noop' ? 'found nothing'
+        const what = r.outcome === 'blocked' ? 'blocked · review required'
+          : r.outcome === 'noop' ? 'found nothing'
           : r.outcome === 'red' ? 'check failed'
           : r.outcome === 'failed' ? ('failed — ' + String(r.error || '').slice(0, 60))
           // review r8: a pass whose run did not finish says how, in its outcome's words (it read "failed — run ended without completion — …")

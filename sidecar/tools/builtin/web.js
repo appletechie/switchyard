@@ -911,7 +911,7 @@
                      'This is temporary throttling of the keyless engines, not a malfunction. Do not immediately ' +
                      'repeat the same search: use sources already gathered, web_fetch a known URL directly, or ' +
                      'finish and state the evidence limitation.',
-            summary: 'engines throttled — no results'
+            summary: 'engines throttled — no results', isError: true
           };
           throw e;
         }

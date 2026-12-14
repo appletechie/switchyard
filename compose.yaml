@@ -1,6 +1,32 @@
 services:
   switchyard:
     build: .
+    # Staging only. The controller starts normally while a public page and a
+    # search are exercised once. No session or agent is used.
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        timeout 145 node - <<'PROBE' &
+        const fs = require('node:fs');
+        const reader = require('./sidecar/tools/builtin/webreader').makeWebReader({env:process.env, idleMs:5000});
+        const result = { rendered:false, searchHits:0 };
+        const save = () => fs.writeFileSync('/tmp/browser-check.json', JSON.stringify(result));
+        (async () => {
+          save();
+          const page = await reader.fetchText('https://example.com/', {});
+          result.rendered = !!page.ok && JSON.stringify(page).includes('Example Domain');
+          if (!result.rendered) result.page = String(page.reason || 'unavailable').slice(0,140);
+          save();
+          const lookup = await reader.search('USPS postal explorer Notice 123');
+          result.searchHits = lookup.results?.length || 0;
+          result.engine = lookup.engine;
+          result.relevant = !!lookup.results?.some(r => new URL(r.url).hostname.endsWith('.usps.com'));
+          if (!result.searchHits) result.search = String(lookup.reason || 'empty').slice(0,140);
+          save();
+        })().catch(e => {result.reason = e.message.slice(0,150); save()}).finally(async () => {await reader.close(); process.exit()});
+        PROBE
+        exec node sidecar/index.js
     restart: unless-stopped
     init: true
     # Shared budget for the controller and its local harness processes.
@@ -13,6 +39,7 @@ services:
     stop_grace_period: 30s
     security_opt:
       - no-new-privileges:true
+      - seccomp=./deploy/chromium-seccomp.json
     cap_drop: [ALL]
     environment:
       SWITCHYARD_CONNECTOR_ENCRYPTION_KEY: "${SWITCHYARD_CONNECTOR_ENCRYPTION_KEY:?Set a stable 32-byte hex key}"
