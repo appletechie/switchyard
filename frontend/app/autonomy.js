@@ -45,7 +45,7 @@
   //   reach   — external / irreversible: send, publish, spend. The true-unsupervised ceiling.
 
   const DEFAULT_LEASH = 3;            // 'leash' allowance: small grounded jobs per day (anti-runaway, anti-spend)
-  const LEASH_MIN = 1, LEASH_MAX = 12;
+  const LEASH_MIN = 1, LEASH_MAX = 24;
 
   const rankOf = (axis, v) => axis.indexOf(v);
 

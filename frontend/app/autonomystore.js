@@ -18,7 +18,10 @@ const AutonomyStore = (() => {
   function subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); }
   function summary() { return ready() ? Autonomy.summary(get()) : null; }
   function describe() { return ready() ? Autonomy.describe(get()) : ''; }
-  function valid(p) { return p && ['wait','propose','leash','free'].includes(p.initiative) && ['observe','sandbox','reach'].includes(p.reach) && Number.isInteger(p.leashPerDay) && p.leashPerDay >= 1 && p.leashPerDay <= 12; }
+  function valid(p) {
+    return ready() && p && Autonomy.INITIATIVE.includes(p.initiative) && Autonomy.REACH.includes(p.reach)
+      && Number.isInteger(p.leashPerDay) && p.leashPerDay >= Autonomy.LEASH_MIN && p.leashPerDay <= Autonomy.LEASH_MAX;
+  }
   async function request(body) {
     // Route through Harness.api when present so browser desk-confirmation time pauses the request deadline.
     if (typeof Harness !== 'undefined' && Harness && Harness.api && typeof Harness.api.post === 'function' && typeof Harness.api.get === 'function') {

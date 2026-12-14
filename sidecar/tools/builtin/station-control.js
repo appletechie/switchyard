@@ -114,7 +114,7 @@
       if (held && held.indexOf(String(a.key || '')) < 0) return refusal('there is no standing approval "' + clip(a.key, 60) + '" (held: ' + (clip(held.join(', '), 300) || 'none') + ')');
       return env.route('POST', '/api/permissions/revoke', { key: a.key });
     } });
-  def('autonomy.set', { takes: '{initiative?: wait|propose|leash|free, reach?: observe|sandbox|reach, leashPerDay?: 1-12}', power: () => true,
+  def('autonomy.set', { takes: '{initiative?: wait|propose|leash|free, reach?: observe|sandbox|reach, leashPerDay?: 1-24}', power: () => true,
     card: a => 'set the autonomy dial: ' + ['initiative', 'reach', 'leashPerDay'].filter(k => a[k] != null).map(k => k + ' ' + clip(a[k], 12)).join(', ') + ' (a level that builds lets the night shift build while you are away; this never lifts an E-STOP).',
     run: async (a, env) => {
       const cur = await env.route('GET', '/api/autonomy/posture');
