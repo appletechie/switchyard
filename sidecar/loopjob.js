@@ -275,7 +275,7 @@
   // Never treat the absence of evidence in a failed lookup as convergence.
   function unavailable(t) {
     return t.ok === false || !!t.isError ||
-      /^(?:engines throttled|site declined|dead link|rate-limited|redirect loop|domain not found|verification wall|navigated (?:\(failed\)|[45]\d\d)|site outage|no readable text|0 chars via)/i.test(t.summary || '');
+      /^(?:engines throttled|no results ·|site declined|dead link|rate-limited|redirect loop|domain not found|verification wall|navigated (?:\(failed\)|[45]\d\d)|site outage|no readable text|0 chars via)/i.test(t.summary || '');
   }
 
   function nextOutcomeFor(text, trace) {

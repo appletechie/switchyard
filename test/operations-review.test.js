@@ -80,3 +80,29 @@ test('failed HTTP status and denied clicks invalidate empty checks even on a suc
   }
   assert.equal(pass('NOTHING-TO-DO', [{ name: 'browser_click', ok: false }]).state, 'paused');
 });
+
+test('retired quest focus changes on the same day, blocked work is ineligible', () => {
+  const night = require('../sidecar/nightfocus');
+  const { actionable } = require('../sidecar/quest-store');
+  const now = Date.now();
+  const q = { id: 'q:1', status: 'open', contractType: 'artifact', title: 'First report', createdAt: now };
+  const first = night.ensureFocus(null, { quests: [q] }, { now });
+  assert.equal(first.focus.ref, q.id);
+  const open = { ...q, id: 'q:3', title: 'New report' };
+  const quests = [{ ...q, status: 'done' }, { ...q, id: 'q:2', disposition: { type: 'blocked' } }, open]
+    .filter(x => actionable(x, now));
+  const next = night.ensureFocus(first.state, { quests }, { now: now + 1 });
+  assert.equal(next.focus.ref, open.id);
+  assert.equal(night.ensureFocus(next.state, { quests }, { now: now + 2 }).resolved, false);
+});
+
+test('separate pre-restart misses and routines that have never fired', () => {
+  const now = Date.now();
+  const report = summarize([{ ts: now - 1000, toolTrace: [refused] }, { ts: now, toolTrace: [ok] }], [], now, now - 20);
+  assert.equal(report.searches, 2);
+  assert.equal(report.sinceRestart.searches, 1);
+  assert.equal(report.sinceRestart.searchesWithResults, 1);
+  const text = require('../sidecar/operations-review').inputFor(
+    { deliver: 'local', prompt: '[operations-review]' }, { nextRunAt: '2027-01-01T01:00:00Z' }, 'a', 1, x => x);
+  assert.match(text, /no recorded run yet.*2027-01-01/);
+});

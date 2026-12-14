@@ -9632,7 +9632,7 @@ function nightFocusInputs() {
   let quests = [];
   try {
     quests = (questStore.list() || [])
-      .filter(q => q && q.status === 'open')
+      .filter(q => q && questActionable(q))
       .map(q => ({ id: q.id, title: PromptScrub.scrubStored(q.title), contractType: (q.contract && q.contract.type) || '', createdAt: q.createdAt || 0 }))
       .slice(0, 12);
   } catch (_) { quests = []; }
@@ -25487,7 +25487,7 @@ async function runOnceCore(o) {
     if (OperationsReview.isReview(brief)) {
       let report;
       try { report = JSON.stringify(operationsReview()); } catch (_) { report = 'unavailable'; }
-      system += '\nRetained 24-hour operating counts. Hits are retrieval signals only. Unmetered costs are unknown. ' + report;
+      system += '\nRetained 24-hour operating counts. Hits are retrieval signals only. Unmetered costs are unknown. Never infer a current outage from historical misses or a job that has yet to run. ' + report;
     }
   }
   /* UNTRUSTED-CONTENT TAINT (2026-07-25) — the structural half of the tool-result injection defence.
@@ -33711,7 +33711,7 @@ function operationsReview() {
   const now = Date.now();
   const rows = runStore.list(null, { limit: 501, since: now - 86400001 })
     .filter(r => r && runView('briefing', r));
-  return OperationsReview.summarize(rows, loopJobs, now);
+  return OperationsReview.summarize(rows, loopJobs, now, now - Math.floor(process.uptime() * 1000));
 }
 function serveOperationsReview(req, res) {
   try { return respondJson(res, 200, operationsReview()); }

@@ -889,8 +889,8 @@
         let results, source, browserNote = '', looseNote = '';
         try { ({ results, source, browserNote, looseNote } = await webSearch(args.query, { signal: ctx && ctx.signal })); }
         catch (e) {
-          // An exhausted keyless chain is the engines' weather, not a harness fault — answer it as
-          // information (see softFetchAnswer's rationale above). webSearch itself still throws, so
+          // A declined search is a failed lookup. Preserve the recovery guidance and
+          // separate browser status. webSearch itself still throws, so
           // programmatic callers and tests keep the strict contract. NOT when no engine could even be reached
           // (__unreachable: offline / TLS broken here) — that is a genuine fault and stays an isError result.
           // …unless the station browser was DOWN (review 10-14): the browser is what gets past the engines' throttling, so a
@@ -904,7 +904,7 @@
                      'opens pages in its own, separate browser, which may still start. Otherwise use sources already gathered, ' +
                      'web_fetch a known URL directly, or finish and state the evidence limitation (name the background browser ' +
                      'problem to the Commander).',
-            summary: 'no results · ' + e.__browserNote
+            summary: 'no results · ' + e.__browserNote, isError: true
           };
           if (e && e.__allFailed && !e.__unreachable) return {
             content: 'No results this time — every search engine declined (' + (e.__errors || []).join('; ') + '). ' +

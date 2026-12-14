@@ -404,7 +404,11 @@
     // an off-limits added after the focus was declared (or a stale persisted pair) must dethrone it — defense in
     // depth alongside applyAvoid's own focus drop.
     const focusAvoided = !!(s.focus && isAvoided(s.avoid, s.focus.kind, s.focus.ref));
-    const needsResolve = !s.focus || s.day !== curDay || steerFresh || focusAvoided;
+    // A completed, blocked or deferred quest can leave the actionable list
+    // between two beats on the same day. Never reuse that cached assignment.
+    const retired = s.focus && s.focus.kind === 'quest' && Array.isArray(inputs && inputs.quests)
+      && !inputs.quests.some(q => q && str(q.id) === s.focus.ref);
+    const needsResolve = !s.focus || s.day !== curDay || steerFresh || focusAvoided || retired;
     if (!needsResolve) return { state: s, focus: s.focus, resolved: false };
     const focus = resolveFocus(Object.assign({}, inputs, { steer: s.steer, avoid: s.avoid }), { now });
     const next = { v: STATE_VERSION, day: curDay, focus: focus || null, steer: s.steer, avoid: s.avoid };
