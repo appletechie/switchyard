@@ -76,3 +76,36 @@ test('Dokploy provisioning confirms the Git source and stable encryption key bef
   await assert.rejects(deploy(api, config), /Refusing/);
   assert.equal(calls.filter(c => c === 'compose.deploy').length, 2);
 });
+
+test('rendered Compose keeps the gateway private, caps the app and preserves home', t => {
+  const { spawnSync } = require('node:child_process');
+  const cwd = require('node:path').resolve(__dirname, '..');
+  const run = args => spawnSync(args[0], args.slice(1), { cwd, encoding: 'utf8', env: { ...process.env, ...settings() } });
+  const cli = [['docker', 'compose'], ['docker-compose']].find(args => run([...args, 'version']).status === 0);
+  if (!cli) return t.skip('Docker Compose is unavailable');
+  const result = run([...cli, '-f', 'compose.yaml', 'config', '--format', 'json']);
+  assert.equal(result.status, 0, result.stderr);
+  const { services: { switchyard: app, gateway } } = JSON.parse(result.stdout);
+  for (const service of [app, gateway]) {
+    assert.equal(service.read_only, true);
+    assert.deepEqual(service.cap_drop, ['ALL']);
+    assert.ok(service.security_opt.includes('no-new-privileges:true'));
+    assert.equal(service.labels['traefik.enable'], 'false');
+    assert.ok(!service.privileged);
+  }
+  assert.equal(Number(app.cpus), 2);
+  assert.equal(Number(app.mem_limit), 2 * 1024 ** 3);
+  assert.equal(Number(app.pids_limit), 256);
+  assert.deepEqual(app.tmpfs, ['/tmp:size=256m,mode=1777,nosuid,nodev']);
+  assert.deepEqual(app.volumes.map(v => [v.type, v.source, v.target, !!v.read_only]),
+    [['volume', 'home', '/home/node', false]]);
+  assert.deepEqual(app.ports.map(p => [p.host_ip, Number(p.published), p.target]),
+    [['100.100.1.2', 8787, 8080]]);
+  assert.equal(gateway.network_mode, 'service:switchyard');
+  assert.equal(gateway.ports?.length || 0, 0);
+  assert.equal(gateway.depends_on.switchyard.condition, 'service_healthy');
+  assert.equal(gateway.volumes.length, 1);
+  assert.ok(gateway.volumes[0].read_only);
+  assert.ok(!('SWITCHYARD_CONNECTOR_ENCRYPTION_KEY' in gateway.environment));
+  assert.ok(!('SWITCHYARD_HASH_B64' in app.environment));
+});

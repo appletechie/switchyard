@@ -59,3 +59,22 @@ Visit the configured address, for example `http://my-server:8787/`. Use **operat
 - **Limits.** No host home directory, Docker socket, or local user credentials are mounted. The container disables automatic browser downloads. The VPS has its own workspace and starts empty. Use the in-app backup and restore flow if you intend to move an existing workspace.
 
 For a local smoke test use `127.0.0.1` and `127.0.0.1:8787` in the private runtime file, then run `docker compose --env-file "$HOME/.config/switchyard/dokploy.env" up -d --build`. Stop it with the same Compose command ending in `down`. Leave off the volume removal option to preserve data.
+
+## Resource limits and upgrades
+
+The [Compose file](../compose.yaml) makes the application filesystem read-only and keeps the named `home` volume writable. The controller and all its local harnesses share a budget of two CPUs, 2 GiB of RAM and 256 tasks. The 256 MiB temporary filesystem at `/tmp` uses part of the memory budget. These limits do not cap persistent disk usage or image builds. Monitor available storage and check memory usage during parallel runs, downloads and local voice processing.
+
+### Rehearse an upgrade
+
+1. Record the working Git revision, Compose project, actual `home` volume name and four runtime settings. Keep private settings outside Git. Pause active work and take a consistent [named-volume backup](https://docs.dokploy.com/docs/core/volume-backups). Restore it into an isolated volume without starting any jobs to verify recovery.
+2. Create a separate Dokploy Compose service in staging with a unique project name, fresh volume and throwaway credentials. Use a test branch that changes only the published host port, for example to `18787`. Match `SWITCHYARD_SITE` to that port and keep the private IP binding. Leave Caddy on container port 8080. The repository's deployment helper targets production, so configure staging separately.
+3. Check anonymous requests return 401, foreign origins return 403 and the operator can sign in. Verify the harness list, live events, a test workspace write and a controlled task using a test account. Check the container's effective CPU, memory and process limits. Rehearse returning to the previous revision on the staging port and verify the workspace survives.
+4. Deploy the reviewed revision to the existing production service on `main` during a brief maintenance window. Preserve both service names, the volume mapping, Caddy network namespace and UID, private address, password hash and connector key. Check sign-in, live events and workspace data again.
+
+If checks fail, revert the change in Git and redeploy the previous configuration on the same service and volume. Recreate both containers together if an in-place update fails or Caddy loses its upstream. [Compose down](https://docs.docker.com/reference/cli/docker/compose/down/) preserves named volumes by default. Keep volume removal options out of production operations. Restore a backup only if data recovery is required.
+
+### Isolation boundary
+
+Local harnesses still share the app's user, network and home, including CLI sign-ins. Treat them as one trust boundary. Binding the browser port to Tailscale controls incoming access. It does not filter outbound connections. Even an [internal Docker bridge](https://docs.docker.com/engine/network/port-publishing/#gateway-modes) may expose services on the host.
+
+For untrusted tasks, use separate workers with private workspaces, scoped credentials, individual resource and storage limits, and restricted outbound access. Keep the Docker socket, controller home and connector key out of those workers. Every execution path, including shell, terminal and background jobs, needs the same isolation. If a worker stops, its tasks should stop with it.
