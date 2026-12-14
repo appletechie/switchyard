@@ -52,3 +52,31 @@ test('daily review counts distinct passes on an artifact, misses, usage and wind
     'throttled', 'searchesWithResults', 'unavailableFetches', 'repeatedWorkshopFiles']) assert.equal(report[key], 1, key);
   assert.ok(!JSON.stringify(report).includes('private'));
 });
+
+test('missing, old and long upstream material cannot suppress the local review', () => {
+  const { inputFor } = require('../sidecar/operations-review');
+  const local = { deliver: 'local', prompt: '[operations-review]' };
+  const now = Date.now();
+  const read = (src, job = local) => inputFor(job, src, 'source', 8, t => t.replace('secret', 'removed'), now);
+  assert.match(read(null), /^MISSING/);
+  assert.match(read({ lastStatus: 'error', lastOutput: 'irrelevant' }), /^MISSING/);
+  const old = { lastStatus: 'ok', lastRunAt: new Date(now - 8 * 86400000).toISOString(), lastOutput: 'secret' };
+  assert.match(read(old), /^STALE/);
+  const recent = { ...old, lastRunAt: new Date(now).toISOString(), lastOutput: 'secret' + 'a'.repeat(7000) };
+  assert.ok(read(recent).length < 3000);
+  assert.match(read(recent), /removed.*\n\[truncated\]$/);
+  for (const patch of [{ prompt: 'normal' }, { deliver: 'origin' }, { unattendedGrants: ['workbench'] }, { script: 'work.js' }]) {
+    assert.throws(() => read(null, { ...local, ...patch }), /does not exist/);
+    assert.throws(() => read({}, { ...local, ...patch }), /no successful output/);
+    assert.equal(read(recent, { ...local, ...patch }).length, 7007);
+  }
+});
+
+test('failed HTTP status and denied clicks invalidate empty checks even on a successful tool transport', () => {
+  for (const summary of ['navigated (failed)', 'verification wall 200', 'navigated 403']) {
+    const t = [{ name: 'browser_navigate', summary, ok: true }];
+    assert.equal(pass('DIGEST: 0 findings', t).iterations[0].outcome, 'blocked');
+    assert.equal(summarize([{ ts: Date.now(), toolTrace: t }], []).failedNavigations, 1);
+  }
+  assert.equal(pass('NOTHING-TO-DO', [{ name: 'browser_click', ok: false }]).state, 'paused');
+});
