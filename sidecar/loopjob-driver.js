@@ -229,6 +229,7 @@
       // earlier passes, and it is the thing that stops the agent guessing at paths inside its own jail.
       if (snapshotText) parts.push(snapshotText);
       if (digest) parts.push(digest);
+      parts.push('If a necessary lookup, permission or write is blocked, start a line with BLOCKED: and explain what is missing. Reserve a zero digest or NOTHING-TO-DO for a completed check.');
       return [{ role: 'user', content: parts.join('\n\n') }];
     }
 
@@ -260,7 +261,7 @@
       if (untrackRun && !(lease && (lease.untracked || isFn(lease.releaseRun)))) { try { untrackRun(runId); } catch (_) {} }   // legacy host; returned registrations end with their physical pipeline below
       const loop = store.getLoop(next, loopId);
       const it = loop && (loop.iterations || []).slice().reverse().find(x => String(x.runId) === String(runId));
-      note(result.status === 'ok' ? 'act' : 'decline', loop, {
+      note(result.status === 'ok' && !(it && it.outcome === 'blocked') ? 'act' : 'decline', loop, {
         runId: runId,
         reason: it ? it.outcome : (result.status === 'ok' ? 'ok' : 'error'),
         binding: loop ? loop.state : null,
@@ -551,7 +552,7 @@
                 return harvest(fresh, withText, iterN, { before: before, check: verdict });
               }).then(
               (h) => settle(loop.id, runId, Object.assign(
-                { status: 'ok', check: verdict },
+                { status: 'ok', check: verdict, text: withText.text, toolTrace: withText.toolTrace },
                 h || {},
                 // the review card needs to show WHAT CHANGED. A harvest that proved its own file list wins;
                 // otherwise fall back to what the check observed this pass.

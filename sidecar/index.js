@@ -7031,11 +7031,12 @@ const STATION_BROWSER_ID = 'station-browser';
 // A computer with no Chrome, Edge or Chromium gets Chrome for Testing downloaded on first use (sidecar/browser-install.js)
 const chromiumInstaller = require('./browser-install.js').makeChromiumInstaller({ root: path.join(WORKSPACES, '.browsers'), now: () => Date.now() });
 browserInternals.setExtraChrome(() => chromiumInstaller.find());
+const browserDownloadAllowed = !/^(0|false|no|off)$/i.test(String(process.env.SWITCHYARD_BROWSER_DOWNLOAD || ''));
 // Hermes installs its browser at setup; Switchyard starts that download shortly after launch — only on a computer with no
 // browser at all, never for a headless-pinned rig (CI, gates) and never when SWITCHYARD_BROWSER_DOWNLOAD=0.
 {
   const t = setTimeout(() => {
-    if (browserInternals.headlessRequested(process.env) || /^(0|false|no|off)$/i.test(String(process.env.SWITCHYARD_BROWSER_DOWNLOAD || ''))) return;
+    if (browserInternals.headlessRequested(process.env) || !browserDownloadAllowed) return;
     if (browserInternals.resolveChrome(false) || !chromiumInstaller.platformKey) return;
     chromiumInstaller.ensure().catch(e => failNote('browser-install.startup', e));
   }, 5000);
@@ -7057,7 +7058,7 @@ const browserViews = makeBrowserViews({
     if (process.platform === 'linux' && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY) return false;
     const r = browserInternals.resolveChrome(true);
     if (r) return !r.headless;
-    return !!chromiumInstaller.platformKey;   // none installed: one is downloaded on first use
+    return browserDownloadAllowed && !!chromiumInstaller.platformKey;   // none installed: one is downloaded on first use
   },
   browserSetup: () => chromiumInstaller.status(),
   // #61 RESET STATION BROWSER: end only an orphaned Switchyard browser on the durable profile (never ours, never the Commander's)
@@ -7076,7 +7077,7 @@ const browserViews = makeBrowserViews({
     // SWITCHYARD_BROWSER_HEADLESS=1 still pins it headless (CI, gates, soak rigs). It never attaches to another Chrome.
     // built-in: headless — the BROWSER window IS the browser. window: a real Chrome window on the desktop.
     allowVisible: mode === 'window', forceHeadless: mode !== 'window', preferVisible: mode === 'window', noAttach: true, syntheticInputOnly: true,
-    ensureChromium: () => chromiumInstaller.ensure(),
+    ensureChromium: browserDownloadAllowed ? () => chromiumInstaller.ensure() : undefined,
     // browser.login opens the page IN this browser (no relaunch); a Chrome window is raised for the Commander
     stationLogin: true,
     onLoginOpen: v => { browserViews.signInOpen(v); return browserViews.front().catch(e => failNote('browser-view.login-front', e)); },
@@ -15522,6 +15523,7 @@ const ROUTES = [
   { m: 'POST', exact: '/api/taste/keep-style', h: handleTasteKeepStyle },   // DESIGN ANCHOR: ★ KEEP THIS STYLE -> station-wide taste with the run's real reference
   { m: ['GET', 'POST'], qsplit: '/api/growth/ratings', h: handleGrowthRatings },
   { m: 'GET', prefix: '/api/runs', h: serveRuns },
+  { m: 'GET', qsplit: '/api/operations/review', h: serveOperationsReview },
   { m: 'GET', qsplit: '/api/recipes/drift', h: serveRecipeDrift },   // qsplit: ?recipeId= narrows
   { m: 'GET', prefix: '/api/autonomy/ledger', h: serveAutonomyLedger },   // NS-0: recent autonomy decisions
   { m: 'GET', prefix: '/api/transcript', h: serveTranscript },
@@ -25479,6 +25481,15 @@ async function runOnceCore(o) {
     const own = String(grantedInstructions.instructions || '').trim();
     system = (own ? PromptScrub.scrubStored(own) + CRON_ROUTINE_NOTE : CRON_PERSONA) + grantDelivery + hostSystemTail;
   }
+  // Opt in only for a local scheduled brief without unattended grants.
+  if (!grantedRun && isRoutineTrigger(o.trigger) && o.cronJobId) {
+    const brief = cronStore.getJob(cronJobs, String(o.cronJobId));
+    if (brief && brief.deliver === 'local' && String(brief.prompt).includes('[operations-review]')) {
+      let report;
+      try { report = JSON.stringify(operationsReview()); } catch (_) { report = 'unavailable'; }
+      system += '\nRetained 24-hour operating counts. Hits are retrieval signals only. Unmetered costs are unknown. ' + report;
+    }
+  }
   /* UNTRUSTED-CONTENT TAINT (2026-07-25) — the structural half of the tool-result injection defence.
      Fencing tells the model that fetched text is data; it cannot MAKE the model obey. So the host removes the
      payoff instead of trying to detect the payload: once content the Commander did not author has entered this
@@ -26158,7 +26169,7 @@ async function runOnceCore(o) {
      sitting at this desktop. The shared station browser carries their sign-ins and open tabs, so only a run started
      from COMMS (the stationBrowser flag) may drive it; every other run browses in a private browser, as before. */
   const runBrowserDeps = {
-    ensureChromium: () => chromiumInstaller.ensure(),
+    ensureChromium: browserDownloadAllowed ? () => chromiumInstaller.ensure() : undefined,
     vision: imageTools.hasVision ? imageTools.browserVision : null,
     ledger: procLedger,
     // The workspace jail, so browser.screenshot can SAVE a frame and emit it as a deliverable
@@ -33696,6 +33707,17 @@ function withRunTruth(row) {
 /* GOLDEN-RUN DRIFT (2026-08-22): every recipe's latest run compared against its own good history, computed from
    the durable run rows (newest-first) — never a second ledger. `?recipeId=` narrows to one; default every recipe
    seen in the newest 500 rows. Per-agent scoping deliberately absent: a recipe is station-wide provenance. */
+function operationsReview() {
+  const now = Date.now();
+  const rows = runStore.list(null, { limit: 501, since: now - 86400001 })
+    .filter(r => r && runView('briefing', r));
+  return require('./operations-review').summarize(rows, loopJobs, now);
+}
+function serveOperationsReview(req, res) {
+  try { return respondJson(res, 200, operationsReview()); }
+  catch (_) { return respondJson(res, 500, { error: 'Operations history unavailable' }); }
+}
+
 function serveRecipeDrift(req, res) {
   const json = (code, obj) => respondJson(res, code, obj);
   try {
