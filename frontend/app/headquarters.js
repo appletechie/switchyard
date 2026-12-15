@@ -116,7 +116,8 @@
       ${button(`<i class="dot blocked"></i><strong>${fmt(ops?team.filter(a=>a.status==='blocked').length:null)}</strong> blocked`,'page','Missions')}
       ${button(icon('review')+`<strong>${fmt(ops?count:null)}</strong> to review`,'review','','hq-attention')}
       ${button(icon('clock')+`<strong>${fmt(remaining)}</strong> cycles left`,'limits')}
-      ${button('Night Shift · '+esc(n.halted?'Paused':hold?.label||(n.active?'Enabled':ops?'Off':'Checking'))+icon('next'),'limits','','hq-pause')}`);
+      ${ops?.launchesPaused?button('Emergency stop · Resume','resume','','danger'):
+        button('Night Shift · '+esc(n.halted?'Paused':hold?.label||(n.active?'Enabled':ops?'Off':'Checking'))+icon('next'),'limits','','hq-pause')}`);
   }
   function renderAgent(){
     const a=team.find(a=>a.id===selectedId)||team[0];
@@ -366,12 +367,19 @@
       if(k==='draft'){dlg.close();HarnessPicker.reviews(id||undefined);}
       if(k==='close')dlg.close();
       if(k==='filter'){tab=id;renderTimeline();}
-      if(k==='stop')open('Emergency stop',nil('Cancel active work and pause unattended jobs across the workspace. You can resume automation from Chat.')+button('Stop all work','halt','','danger'));
+      if(k==='stop')open('Emergency stop',nil('Cancel active work and prevent new agent runs across the workspace until you resume.')+button('Stop all work','halt','','danger'));
+      if(k==='resume')open('Resume work?',nil('Allow new agent launches and previously enabled automation. Due schedules can run immediately. Your limits and approval rules still apply.')+button('Resume work','confirmResume','','primary'));
+      if(k==='confirmResume'){
+        target.disabled=true;
+        const state=await api('halt/resume',{confirm:true});
+        if(!state.ok||state.halted)throw Error('Some work remains paused. Check automation settings.');
+        dlg.close();refresh(true);
+      }
       if(k==='halt'){
         target.disabled=true;
         const r=await api('halt',{});
         const failed=Object.entries(r).some(([key,v])=>key.endsWith('Persisted')&&v===false);
-        open('Emergency stop',nil(failed?'A pause could not be confirmed across restarts. Check the automation controls.':'Stop requested. Check each running process before resuming.')+button('Open controls','chat'));
+        open('Emergency stop',nil(failed?'A pause could not be confirmed across restarts. Check the automation controls.':'Stop requested. Check each running process before resuming.')+button('View operations','close'));
         refresh(true);
       }
       if(k==='limits'&&ops)showLimits();

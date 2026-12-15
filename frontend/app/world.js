@@ -199,13 +199,9 @@ const World = (() => {
   // Engine-core fns read/write the current body via `self.`; hero-identity refs stay on `agent`.
   let self = agent;
   let crew = [];
-  // Stage 2 (orchestration): a lead→worker handoff is WATCHABLE — boxes that fly from the lead body to a worker
-  // body when the lead delegates. delegateLead/delegateCall track the open team.dispatch window (tool_call→result)
-  // so a worker run that starts inside it animates; both are driven purely by existing agent.* bus events.
+  // The worker start carries the host's lead and parent run IDs. Independent
+  // workers and overlapping dispatches have separate run-scoped lifetimes.
   const handoffBoxes = [];
-  // SUMMON LINES: a delegation stays visible for as long as the worker's run lives — a floor link from the lead
-  // body to the worker body (who started whom), a pulse down it on start, the result riding it home on end.
-  // Driven only by the same handoff() calls (team.dispatch window + agent.run.start/end), so it can't outlive a run.
   const summonLinks = [];
   // ACTIVITY TAGS: what each live run is doing, read off the bus — its task in words (the lead's settled Task Brief /
   // a worker's dispatch thread), the tool in flight and its target (agent.tool_call argsSummary), and the cost the
@@ -213,7 +209,6 @@ const World = (() => {
   // never $0). One per run, right above the body; it carries the run clock, so the RUN / ▸ TOOL tags stand down for it.
   const PLATES_ON = true;
   const plateByAgent = new Map();
-  let delegateLead = null, delegateCall = null;
   // G4 feature 1 — APPROVAL WALK-AND-WAIT. When a HERO run blocks on a permission.prompt the body stops
   // working, stands, and walks to a wait anchor (airlock → mission board → own desk, resolved honestly from
   // the live floor via WaitAnchor) where it visibly WAITS with an "AWAITING APPROVAL" tag. permission.response
@@ -1535,6 +1530,7 @@ const World = (() => {
     // Safe for RESUME: enterGame re-derives plan crew (syncCrewFromPlan) and re-spawns the rehydrated
     // summoned crew (spawnAgent loop) immediately after this call, so a resumed crew is rebuilt, not lost.
     crew = [];
+    handoffBoxes.length = summonLinks.length = 0;
     occupiedSeats.clear();   // W5: couch-cushion CLAIMS live in this module-level Set, NOT on the body objects we just
                              // dropped — so without this a body lounging at switch time leaks its seatKey forever, and a
                              // reissued prop id (worldmodel _nid reseeds low on a fresh station) collides → a brand-new
@@ -7554,12 +7550,12 @@ const World = (() => {
     const S_GROW = 450, S_BACK = 900, S_FADE = 700;
     for (let i = summonLinks.length - 1; i >= 0; i--) {
       const k = summonLinks[i];
-      const from = k.fromId ? (bodyForAgent(k.fromId) || agent) : agent, to = bodyForAgent(k.toId);
+      const from = bodyForAgent(k.fromId), to = bodyForAgent(k.toId);
       const age = now - k.t0, endAge = k.tEnd ? now - k.tEnd : 0;
       if (!from || !to || (k.tEnd && endAge > S_BACK + S_FADE)) { summonLinks.splice(i, 1); continue; }
-      if (!k.tEnd && age > 5000 && !runStartByAgent.has(k.toId)) k.tEnd = now;
+      if (!k.tEnd && age > 5000 && !liveRunsByAgent.get(k.toId)?.has(k.runId)) k.tEnd = now;
       liveSummonLinks.push({
-        fromId: k.fromId || (agent && agent.id) || 'agent',
+        fromId: k.fromId, runId: k.runId, parentRunId: k.parentRunId, endCol: k.endCol,
         toId: k.toId,
         fromX: bodyPosX(from), fromY: bodyPosY(from),
         toX: bodyPosX(to), toY: bodyPosY(to),
@@ -10283,23 +10279,20 @@ const World = (() => {
     if (!s.size && agent && aid === agent.id && awaitPrompt) clearAwait();
     return s.size;
   }
-  // the floor just forgot aid's run (a sweep, a reconcile, a STOP, the last run.end): its activity tag goes, and every summon
-  // link to or from it ends (fades home) — so neither can outlive the run it stood for
+  // Only the worker's last run closes its incoming links. A background
+  // worker can continue after the lead has already finished.
   function releaseActivity(aid, now) {
     if (!aid) return;
     plateByAgent.delete(aid);
     const t = now || ((typeof performance !== 'undefined') ? performance.now() : fnow);
-    for (const L of summonLinks) if (!L.tEnd && (L.toId === aid || (L.fromId || (agent && agent.id)) === aid)) L.tEnd = t;
+    for (const L of summonLinks) if (!L.tEnd && L.toId === aid) L.tEnd = t;
   }
   // chat.js retires a run whose stream ENDED here (a finished turn, or a STOP whose run.end was lost with the stream)
   function dropRunFromPage(aid, rid) {
     const left = noteRunEnd(aid, rid);
-    const leading = summonLinks.some(L => !L.tEnd && (L.fromId || (agent && agent.id)) === aid);
-    if (!left && aid) {
-      if (leading) for (const L of summonLinks) if (!L.tEnd && (L.fromId || (agent && agent.id)) === aid) L.tEnd = (typeof performance !== 'undefined') ? performance.now() : fnow;
-      // the workers it led: the SERVER says whether they still run — ask now (and once more as the cancel cascade lands)
-      if (leading && typeof setTimeout === 'function') { setTimeout(fetchSnapshot, 1500); setTimeout(fetchSnapshot, 5000); }
-    }
+    const leading = summonLinks.some(L => !L.tEnd && L.fromId === aid && (!rid || L.parentRunId === rid));
+    // Confirm which children survived a lead stop when its stream was lost.
+    if (leading && typeof setTimeout === 'function') { setTimeout(fetchSnapshot, 1500); setTimeout(fetchSnapshot, 5000); }
     return left;
   }
   function agentRunsLive(aid) { const s = aid ? liveRunsByAgent.get(aid) : null; return s ? s.size : 0; }
@@ -10429,11 +10422,6 @@ const World = (() => {
       const mine = prompts.find(p => p && (!p.agentId || (agent && p.agentId === agent.id)));
       if (mine) enterAwait({ promptId: mine.promptId || '', agentId: mine.agentId || (agent && agent.id), question: mine.tool === 'brief.ask' });
       else if (awaitPrompt) clearAwait();   // the prompt was answered during the outage
-    }
-    // ---- delegation window: the server no longer reports an open dispatch we tracked ----
-    if (Array.isArray(snap.activeRuns)) {
-      // if no reported run belongs to the tracked delegate lead, the delegation window is stale
-      if (delegateLead && !snap.activeRuns.some(r => r && r.agentId === delegateLead)) { delegateLead = null; delegateCall = null; }
     }
   }
   /* ---------- desk DISTRESS flash (G0.4 capdenied / G0.8 run-error) ----------
@@ -11982,29 +11970,46 @@ const World = (() => {
     if (working) summonGlance(b, now);   // C-Beat1: AFTER the work-seize (K3 summon-wins) — OTHER idle in-sight bodies 50% glance at the newly-summoned `b`
   }
 
-  // the WATCHABLE HANDOFF: the lead delegated to worker `toId`. 'spawned' lights the worker (chat.js does NOT
-  // drive a DELEGATED worker — its run rides the lead's stream) and flies a box from the lead body to it; 'done'
-  // dims it. A direct lerp (no belts needed) so the handoff always reads. No-op for the hero / an unknown body.
-  function handoff(fromId, toId, phase) {
-    const to = bodyForAgent(toId);
-    if (!to || to === agent) return;
+  function connectHandoffs() {
+    U.bus.on('agent.run.start', p => {
+      if (!p || !p.agentId) return;
+      const { agentId, runId, delegatedBy, parentRunId } = p;
+      noteRunStart(agentId, runId);
+      // Ignore legacy uncorrelated starts. Two foreground dispatches, a cron
+      // job and a direct chat can all begin on the same floor at once.
+      if (!runId || !parentRunId || !delegatedBy || parentRunId === runId || agentId === delegatedBy ||
+          (p.trigger && p.trigger !== 'directive') || summonLinks.some(link => link.runId === runId)) return;
+      const from = bodyForAgent(delegatedBy), to = bodyForAgent(agentId);
+      if (!from || !to || to === agent) return;
+      handoff(from, to, p);
+    });
+    U.bus.on('agent.run.end', p => {
+      if (!p || !p.agentId) return;
+      const left = noteRunEnd(p.agentId, p.runId);
+      const link = summonLinks.find(k => k.toId === p.agentId && k.runId === p.runId && !k.tEnd);
+      if (link) {
+        const colors = { ok: '#7fd6a4', ask: '#ffd34a', stop: '#9aa3ad', warn: '#d9a95b', bad: '#e06a5f' };
+        const outcome = typeof RunOutcome !== 'undefined' ? RunOutcome.ofEnd(p, null) : null;
+        link.endCol = outcome ? colors[RunOutcome.look(outcome).tone] :
+          (p.reason === 'done' ? '#7fd6a4' : /^(error|refusal|empty)$/.test(String(p.reason || '')) ? '#e06a5f' : '#d9a95b');
+        link.tEnd = (typeof performance !== 'undefined') ? performance.now() : fnow;
+      }
+      // A different run can keep this agent at work after this link ends.
+      const to = bodyForAgent(p.agentId);
+      if (!left && to && to !== agent) {
+        to.working = false; to.workUntil = 0; to.dir = 'south';
+      }
+    });
+  }
+
+  function handoff(from, to, { delegatedBy, agentId, runId, parentRunId }) {
     const now = (typeof performance !== 'undefined') ? performance.now() : fnow;
-    if (phase === 'done') {
-      to.working = false; to.workUntil = 0; to.dir = 'south';
-      const L = summonLinks.find(k => k.toId === toId && !k.tEnd);
-      if (L) L.tEnd = now;
-      return;
-    }
     to.working = true; to.sitting = false; to.dir = 'north'; to.target = null; to.pathPts = null; seizeFromIdle(to);   // re-path straight to its desk if it has one (stepCrew), else stand; drop any leisure latch (J4)
     to.workUntil = now + 3600000; if (!to.wakeAt || now - to.wakeAt > 1500) to.wakeAt = now;
     if (!PLATES_ON) sayAt(to, 'on it…');
     gripeNoCompute(to);   // G0.7: a delegated worker in a computeless room complains once too
-    const from = bodyForAgent(fromId) || agent;
-    if (from && from !== to) {
-      handoffBoxes.push({ fromX: from.px, fromY: from.py - 6, toX: to.px, toY: to.py - 6, t0: now, color: to.color || '#5ad0ff' });
-      for (let i = summonLinks.length - 1; i >= 0; i--) if (summonLinks[i].toId === toId) summonLinks.splice(i, 1);
-      summonLinks.push({ fromId: fromId, toId, t0: now, tEnd: 0 });
-    }
+    handoffBoxes.push({ fromX: bodyPosX(from), fromY: bodyPosY(from) - 6, toX: bodyPosX(to), toY: bodyPosY(to) - 6, t0: now, color: to.color || '#5ad0ff' });
+    summonLinks.push({ fromId: delegatedBy, toId: agentId, runId, parentRunId, t0: now, tEnd: 0 });
     summonGlance(to, now);   // C-Beat1: a delegated worker just started — OTHER idle in-sight bodies 50% glance at it (AFTER its seize, K3)
   }
   // SUMMON LINES — the floor link lead→worker (an elbow: down from the lead's feet, across to the worker's).
@@ -12041,10 +12046,10 @@ const World = (() => {
     const GROW = 450, PULSE = 900, BACK = 900, FADE = 700;
     for (let i = summonLinks.length - 1; i >= 0; i--) {
       const k = summonLinks[i];
-      const from = k.fromId ? (bodyForAgent(k.fromId) || agent) : agent, to = bodyForAgent(k.toId);
+      const from = bodyForAgent(k.fromId), to = bodyForAgent(k.toId);
       const age = now - k.t0, endAge = k.tEnd ? now - k.tEnd : 0;
       if (!from || !to || (k.tEnd && endAge > BACK + FADE)) { summonLinks.splice(i, 1); continue; }
-      if (!k.tEnd && age > 5000 && !runStartByAgent.has(k.toId)) k.tEnd = now;   // the worker is no longer running: never a line to nothing
+      if (!k.tEnd && age > 5000 && !liveRunsByAgent.get(k.toId)?.has(k.runId)) k.tEnd = now;   // the worker is no longer running: never a line to nothing
       const pts = summonLinkPts(from, to);
       const col = to.color || '#5ad0ff';
       const alpha = k.tEnd && endAge > BACK ? 1 - (endAge - BACK) / FADE : 1;
@@ -12328,16 +12333,6 @@ const World = (() => {
     // The loop flags an unpriced model (unpriced:true, usd 0) once per run: from then on this run has NO proven $ to show.
     U.bus.on('agent.cost', p => { const k = plateFor(p); if (k && isFinite(+p.usd)) { k.usd = (k.est === false ? k.usd : 0) + (+p.usd); k.est = false; if (p.unpriced) k.unpriced = true; } });
     U.bus.on('agent.run.end', p => { const k = plateFor(p); if (k) plateByAgent.delete(p.agentId); });
-    // the summon link's result packet says how the worker's run REALLY ended: delivered (green), failed (red), stopped short (amber)
-    U.bus.on('agent.run.end', p => {
-      if (!p || !p.agentId) return;
-      const L = summonLinks.filter(k => k.toId === p.agentId && !k.endCol).pop();
-      const SUMMON_END_COL = { ok: '#7fd6a4', ask: '#ffd34a', stop: '#9aa3ad', warn: '#d9a95b', bad: '#e06a5f' };
-      // (typed-outcomes) by the run's OUTCOME: delivered only when it succeeded; a failure, a refusal or an empty reply red; any other stop amber
-      const oc = typeof RunOutcome !== 'undefined' ? RunOutcome.ofEnd(p, null) : null;
-      // review r8: by RunOutcome.look's tone — a question (gold) and a stop (grey) no longer share the amber of a run that did not finish
-      if (L) L.endCol = oc ? SUMMON_END_COL[RunOutcome.look(oc).tone] : (p.reason === 'done' ? '#7fd6a4' : /^(error|refusal|empty)$/.test(String(p.reason || '')) ? '#e06a5f' : '#d9a95b');
-    });
     U.bus.on('agent.tool_result', p => {
       if (!p || !p.agentId) return;
       const g = glyphByAgent.get(p.agentId);
@@ -12450,18 +12445,8 @@ const World = (() => {
       }
       enqueueSlag(diag, p && p.agentId, p);
     });
-    // Stage 2: WATCH the lead delegate. A team.dispatch tool call opens a delegation window (until its tool_result);
-    // any WORKER run that starts inside it flies a box lead→worker + lights the worker. Contract-free — rides the
-    // existing agent.tool_call / agent.run.* events (the delegated child's lifecycle is forwarded onto the lead's stream).
-    U.bus.on('agent.tool_call', p => { if (p && /^team[._]dispatch$/.test(p.name || '')) { delegateLead = p.agentId; delegateCall = p.callId; } });
-    // only the LEAD's own result closes it: a worker's step can carry the same synthesized id ('call_0' on providers with no
-    // tool-call ids) and used to close the window mid-dispatch, leaving later workers unlit and unlinked
-    U.bus.on('agent.tool_result', p => { if (p && p.callId && p.callId === delegateCall && (!p.agentId || p.agentId === delegateLead)) { delegateLead = null; delegateCall = null; } });
-    // OVERLAP REFCOUNT: register every live run by runId (any trigger) BEFORE the extinguish consumers below —
-    // only the LAST live run's end may darken an agent's pose/screens (see noteRunStart/noteRunEnd).
-    U.bus.on('agent.run.start', p => { if (p && p.agentId) noteRunStart(p.agentId, p.runId); });
-    U.bus.on('agent.run.start', p => { if (p && delegateLead) { const b = bodyForAgent(p.agentId); if (b && b !== agent) handoff(delegateLead, p.agentId, 'spawned'); } });
-    U.bus.on('agent.run.end', p => { if (p) { const b = bodyForAgent(p.agentId); if (b && b !== agent && !noteRunEnd(p.agentId, p.runId)) handoff(null, p.agentId, 'done'); } });
+    // Register overlap counts before the autonomous run-pose consumers.
+    connectHandoffs();
     // AUTONOMOUS WORK (cron / channel / night shift): a server-initiated run has no in-app chat driving its body,
     // so bind its run lifecycle to the work pose HERE — the agent goes to its workstation and works for the run's
     // REAL duration, then stands when it ends. This is what makes an unattended run VISIBLE: the conveyor box rides

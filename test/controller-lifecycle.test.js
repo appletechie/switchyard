@@ -135,3 +135,23 @@ test('deleting a specialist closes their desk, retires assignments and preserves
   assert.equal(worker.review('other').state,'pending');
   assert.equal((await fx.json('GET','/api/operations/status')).body.reports.some(r=>r.agentId==='scout'),false);
 });
+
+test('emergency stop prevents fresh manual and CLI launches across restart until explicit resume', async t=>{
+  const fx=SidecarFixture.create();
+  t.after(()=>fx.dispose());
+  await fx.start();
+  assert.equal((await fx.json('POST','/api/halt',{})).status,200);
+  for (const pass of [1,2]) {
+    if(pass===2)await fx.restart();
+    assert.equal((await fx.json('GET','/api/operations/status')).body.launchesPaused,true);
+    for(const harness of ['', 'codex']){
+      const rejected=await fx.json('POST','/api/run',{agentId:'agent',harness,prompt:'Synthetic'});
+      assert.equal(rejected.status,409);
+      assert.equal(rejected.body.code,'emergency_stop');
+    }
+    assert.equal((await fx.json('POST','/api/halt/resume',{})).status,400);
+  }
+  const resumed=await fx.json('POST','/api/halt/resume',{confirm:true});
+  assert.equal(resumed.body.ok,true);
+  assert.equal((await fx.json('GET','/api/operations/status')).body.launchesPaused,false);
+});

@@ -10,6 +10,7 @@ const http = require('node:http');
 // Boot-only deployment choice. Never inferred from a browser route or save.
 const EXTERNAL_ONLY = process.env.SWITCHYARD_RUNTIME_MODE === 'external-only';
 const MANAGED_DISABLED = 'This deployment uses external runtimes only. Choose an installed CLI for direct text chat. Managed workflows are unavailable.';
+const LAUNCH_PAUSED = 'Emergency stop is active. Review and resume work in Operations before starting another agent.';
 const fsp = require('node:fs/promises');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -24579,6 +24580,7 @@ async function handleRun(req, res) {
   let body;
   try { body = JSON.parse(await readBody(req, 2 << 20, res)); }
   catch (e) { if (res.headersSent) return; res.writeHead(400); return res.end('bad json'); }   // over-limit already answered 413
+  if (launchesPaused()) return respondJson(res,409,{error:LAUNCH_PAUSED,code:'emergency_stop'});
   // A TERMINAL has no persona of its own to send (the page composes one): `rosterSystem:true` with no system runs the agent
   // as its roster entry defines it. Opt-in, so every caller that sends (or deliberately omits) a system is unchanged.
   if (body && typeof body === 'object' && !body.system && body.rosterSystem === true) {
@@ -25200,6 +25202,12 @@ async function runOnce(o) {
   if (o && typeof o === 'object') { const joined = run.join(o.signal); if (joined !== o.signal) o.signal = joined; }
   let threw = null;
   try {
+    if (launchesPaused()) {
+      RunTable.refuseRun(run.entry.guard(outcomeSink(o.emit)), {
+        agentId:o.agentId || 'agent', runId:o.runId, trigger:o.trigger || 'directive', model:String(o.model || '')
+      }, { message:LAUNCH_PAUSED, reason:'cancelled', failureCode:'emergency_stop' });
+      return { reason:'cancelled', text:'' };
+    }
     if (o.workerEntry === true) {
       run.running();
       return await runtimeRegistry.worker.run(o, {
@@ -31335,6 +31343,11 @@ async function handleLiveDoctor(req, res) {
 // runs get their endReason first so their (now stale) partial reply isn't delivered after the kill.
 // This snapshot is deliberately independent of arm intent and permission posture.
 // A running timer is not proof that a subsystem is allowed to execute work.
+// These are durable emergency-stop receipts, separate from a disabled
+// scheduler, a missing grant, a paused routine or a low autonomy setting.
+function launchesPaused() {
+  return !!(cronHalted || loopsHalted || nightshift.isHalted(nightshiftState));
+}
 function haltStatus() {
   const subsystems = {
     cron: { halted: !!cronHalted },
@@ -33845,7 +33858,7 @@ async function operationsWorkshop() {
 
 async function operationsStatus() {
   const now = Date.now();
-  return OperationsStatus.read({
+  const status = await OperationsStatus.read({
     now, redact, live: stateSnapshot, liveFor: operationsLive.get,
     schedule: () => cronStateSnapshot(now),
     runs: () => runStore.list(null, { limit: 501, since: now - 86400001, through: now })
@@ -33857,6 +33870,7 @@ async function operationsStatus() {
     quests: () => questStore.list(), journey: () => journeyStore.read(),
     decisions: () => autonomyLedger.list({ limit: 100 }), loops: () => loopJobs
   });
+  return { ...status, launchesPaused: launchesPaused() };
 }
 async function serveOperationsStatus(req, res) {
   try { return respondJson(res, 200, await operationsStatus()); }

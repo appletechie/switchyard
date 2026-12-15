@@ -68,6 +68,8 @@ The [Compose file](../compose.yaml) makes the application filesystem read-only a
 
 ### Rehearse an upgrade
 
+Before changing either deployment, run `node scripts/qa/upgrade-workspace.cjs /path/to/trusted-previous-checkout` with both checkouts installed. The script boots the previous server, upgrades, rolls back and upgrades again using one disposable synthetic workspace. It checks a paused schedule, roster, sample history, runtime assignment and paper trial. A successful local check still requires a separate staging rehearsal.
+
 1. Record the working Git revision, Compose project, actual `home` volume name and four runtime settings. Keep private settings outside Git. Pause active work and take a consistent [named-volume backup](https://docs.dokploy.com/docs/core/volume-backups). Restore it into an isolated volume without starting any jobs to verify recovery.
 2. Create a separate Dokploy Compose service in staging with a unique project name, fresh volume and throwaway credentials. Use a test branch that changes only the published host port, for example to `18787`. Match `SWITCHYARD_SITE` to that port and keep the private IP binding. Leave Caddy on container port 8080. The repository's deployment helper targets production, so configure staging separately.
 3. Check anonymous requests return 401, foreign origins return 403 and the operator can sign in. Verify the harness list, live events, a test workspace write and a controlled task using a test account. Check the container's effective CPU, memory and process limits. Rehearse returning to the previous revision on the staging port and verify the workspace survives.
