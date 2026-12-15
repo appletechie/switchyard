@@ -86,7 +86,12 @@ test('Dokploy provisioning confirms the Git source and stable encryption key bef
 test('rendered Compose keeps the gateway private, caps the app and preserves home', t => {
   const { spawnSync } = require('node:child_process');
   const cwd = require('node:path').resolve(__dirname, '..');
+  // The rehearsal branch carries the rollback file and must bind a different
+  // private port. Assert an exact port for each checkout, never accept either.
+  const rehearsal = require('node:fs').existsSync(require('node:path').join(cwd,'compose.baseline.yaml'));
+  const port = rehearsal ? 18787 : 8787;
   const run = args => spawnSync(args[0], args.slice(1), { cwd, encoding: 'utf8', env: { ...process.env, ...settings(),
+    SWITCHYARD_SITE:'server.example:'+port,
     SWITCHYARD_RUNTIME_MODE:'', SWITCHYARD_WORKER_MODE:'', SWITCHYARD_WORKER_POLICY:'',
     SWITCHYARD_WORKER_OPENAI_KEY:'', SWITCHYARD_WORKER_ANTHROPIC_KEY:'' } });
   const cli = [['docker', 'compose'], ['docker-compose']].find(args => run([...args, 'version']).status === 0);
@@ -123,7 +128,8 @@ test('rendered Compose keeps the gateway private, caps the app and preserves hom
   assert.equal(Number(worker.mem_limit), 768 * 1024 ** 2);
   assert.equal(Number(worker.pids_limit), 80);
   assert.deepEqual(app.ports.map(p => [p.host_ip, Number(p.published), p.target]),
-    [['100.100.1.2', 8787, 8080]]);
+    [['100.100.1.2', port, 8080]]);
+  assert.equal(gateway.environment.SWITCHYARD_SITE,'server.example:'+port);
   assert.equal(gateway.network_mode, 'service:switchyard');
   assert.equal(gateway.ports?.length || 0, 0);
   assert.equal(gateway.depends_on.switchyard.condition, 'service_healthy');
