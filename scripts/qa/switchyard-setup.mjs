@@ -5,7 +5,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
-import { launchChrome, evalJS, sleep, capture } from '../lib/cdp.mjs';
+import { launchChrome, loadDocument, evalJS, sleep, capture } from '../lib/cdp.mjs';
 import { SidecarFixture } from '../../test/helpers/sidecar-fixture.js';
 
 const webgl = process.argv.includes('--3d');
@@ -49,7 +49,8 @@ try {
   await cdp.send('Runtime.enable');
   await cdp.send('Network.enable');
   await cdp.send('Page.enable');
-  await cdp.send('Page.navigate', { url: host.baseUrl + (webgl ? '/?renderer=3d' : '/?renderer=2d') });
+  await cdp.send('Page.setLifecycleEventsEnabled', { enabled: true });
+  await loadDocument(cdp, host.baseUrl + (webgl ? '/?renderer=3d' : '/?renderer=2d'));
   await until("document.readyState === 'complete' && document.querySelector('#sp-harnesses')?.innerText.includes('Fixture CLI')");
   assert.equal(await js('document.title'), 'Switchyard');
   assert.equal(await js('document.activeElement.id'), 'sp-press');
@@ -150,7 +151,7 @@ try {
     if(width===390) await screen('mobile');
   }
   await js("window.__beforeResume = true");
-  await cdp.send('Page.reload', { ignoreCache:true });
+  await loadDocument(cdp);
   await until('!window.__beforeResume && ' + routed);
   await until("document.querySelector('#hq-connection')?.dataset.live==='true'");
   await navigate('Finance');

@@ -55,8 +55,8 @@ export class CDP {
     ws.addEventListener('message', (e) => {
       const m = JSON.parse(e.data);
       if (m.id && this.pending.has(m.id)) {
-        const { resolve, reject, timer } = this.pending.get(m.id); this.pending.delete(m.id); clearTimeout(timer);
-        m.error ? reject(new Error(m.error.message)) : resolve(m.result);
+        const { method, resolve, reject, timer } = this.pending.get(m.id); this.pending.delete(m.id); clearTimeout(timer);
+        m.error ? reject(new Error(method + ': ' + m.error.message)) : resolve(m.result);
       } else if (m.method) { (this.handlers.get(m.method) || []).forEach((h) => h(m.params)); }
     });
   }
@@ -64,12 +64,41 @@ export class CDP {
     const id = ++this.id;
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => { if (this.pending.has(id)) { this.pending.delete(id); reject(new Error('CDP timeout: ' + method)); } }, this.timeoutMs);
-      this.pending.set(id, { resolve, reject, timer });
+      this.pending.set(id, { method, resolve, reject, timer });
       try { this.ws.send(JSON.stringify({ id, method, params })); }
       catch (error) { clearTimeout(timer); this.pending.delete(id); reject(error); }
     });
   }
-  on(method, fn) { if (!this.handlers.has(method)) this.handlers.set(method, []); this.handlers.get(method).push(fn); }
+  on(method, fn) {
+    if (!this.handlers.has(method)) this.handlers.set(method, new Set());
+    const handlers = this.handlers.get(method);
+    handlers.add(fn);
+    return () => handlers.delete(fn);
+  }
+}
+
+// A navigation command can return while the old JS context is still active.
+// Observe the new main document before issuing any Runtime.evaluate probes.
+export async function loadDocument(cdp, url) {
+  const { frameTree: { frame } } = await cdp.send('Page.getFrameTree');
+  const method = url ? 'Page.navigate' : 'Page.reload';
+  const ready = Promise.withResolvers();
+  const unsubscribe = cdp.on('Page.lifecycleEvent', ({ name, frameId, loaderId }) => {
+    if (name === 'DOMContentLoaded' && frameId === frame.id && loaderId && loaderId !== frame.loaderId) {
+      ready.resolve(loaderId);
+    }
+  });
+  let timer;
+  try {
+    const result = await cdp.send(method, url ? { url } : { ignoreCache: true });
+    if (result.errorText) throw new Error(method + ': ' + result.errorText);
+    timer = setTimeout(() => ready.reject(new Error(method + ': timed out waiting for the new document')), cdp.timeoutMs);
+    const loaderId = await ready.promise;
+    if (result.loaderId && result.loaderId !== loaderId) throw new Error(method + ': unexpected document loaded');
+  } finally {
+    clearTimeout(timer);
+    unsubscribe();
+  }
 }
 
 async function openPage(url, signal) {
