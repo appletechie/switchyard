@@ -20,7 +20,7 @@
    The webhook SECRET itself is never stored — only its sha256. It is shown once at create/regenerate. */
 'use strict';
 const nodeCrypto = require('node:crypto');
-const RunOutcome = require('../../frontend/app/runoutcome.js');
+const RunOutcome = require('../../shared/runoutcome.js');
 
 const KINDS = ['folder', 'webhook'];
 const ID_RE = /^trg_[a-z0-9]{8,24}$/;

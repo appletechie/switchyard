@@ -19,7 +19,7 @@
    Pure: rows in, verdict out. No clock, no fs, no rng — headless-testable. The host serves it per recipe and the
    dossier/card render it; the bell fires on 'drift' (a failure class — the one thing the bell is reserved for). */
 'use strict';
-const RunOutcome = require('../frontend/app/runoutcome.js');   // TYPED OUTCOMES: a GOOD run is one whose recorded outcome SUCCEEDED
+const RunOutcome = require('../shared/runoutcome.js');   // TYPED OUTCOMES: a GOOD run is one whose recorded outcome SUCCEEDED
 
 const MIN_BASELINE = 2;
 const BASELINE_N = 5;

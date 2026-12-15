@@ -3,7 +3,7 @@
 const crypto = require('node:crypto');
 const Fit = require('../frontend/app/historyfit.js');
 const Gauge = require('../frontend/app/ctxgauge.js');   // the page's own ruler: what a stepped window added or left out is told in it
-const Kinds = require('../frontend/app/turnkinds.js');
+const Kinds = require('../shared/turnkinds.js');
 const Merge = require('../frontend/app/turnmerge.js');
 const View = require('./turn-view.js');
 const TurnAttachment = require('./turn-attachment.js');

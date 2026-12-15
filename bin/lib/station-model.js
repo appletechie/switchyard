@@ -12,7 +12,7 @@
 'use strict';
 
 const { fileArg } = require('./mouse.js');
-const RunOutcome = require('../../frontend/app/runoutcome.js');   // TYPED OUTCOMES: how a run ended, as ONE code every surface reads
+const RunOutcome = require('../../shared/runoutcome.js');   // TYPED OUTCOMES: how a run ended, as ONE code every surface reads
 
 const SLOTS = 14;            // activity history width
 const SLOT_MS = 2000;        // one activity bar = 2 s of the agent's events

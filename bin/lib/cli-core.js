@@ -12,7 +12,7 @@
 'use strict';
 
 // TYPED OUTCOMES: how the run ended, read through the ONE resolver every surface shares (the station stamps it on agent.run.end)
-const RunOutcome = require('../../frontend/app/runoutcome.js');
+const RunOutcome = require('../../shared/runoutcome.js');
 
 const EXIT = Object.freeze({
   OK: 0,          // agent.run.end{reason:'done'}

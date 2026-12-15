@@ -38,7 +38,7 @@
         (facts.halted, review r7) or a reviewer BLOCKED: RunOutcome.ofLine settles that fire 'stopped' / 'blocked'.
    Pure: no clock, no I/O. */
 'use strict';
-const RunOutcome = require('../../frontend/app/runoutcome.js');
+const RunOutcome = require('../../shared/runoutcome.js');
 const Verdict = require('./verdict.js');   // a hold's one sentence (heldWhy)
 
 const FACT_MAX = 300;

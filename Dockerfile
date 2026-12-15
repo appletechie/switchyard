@@ -26,6 +26,10 @@ COPY bin ./bin
 COPY shared ./shared
 COPY sidecar ./sidecar
 COPY frontend ./frontend
+# Generated shared modules can inherit a private umask. Keep root ownership
+# and make the application code readable for the unprivileged controller.
+# Either service may initialize the shared socket volume first.
+RUN chmod -R a+rX ./shared && install -d -o node -g node -m 0700 /run/switchyard-runtime
 USER node
 HEALTHCHECK --start-period=45s --interval=30s --timeout=6s --retries=3 \
     CMD ["node","-e","fetch('http://127.0.0.1:8787/api/health',{signal:AbortSignal.timeout(4000)}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]

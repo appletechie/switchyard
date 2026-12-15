@@ -41,7 +41,7 @@
    sentence and its stop, and counts what the finished stages cost.
    Pure: state in, state out ({ jobs: [...] }, newest last). The sidecar persists it (makeDomainStore → line-jobs.json). */
 'use strict';
-const RunOutcome = require('../../frontend/app/runoutcome.js');   // the line's stop codes and outcomes (LINE_STOPS / LINE_OUTCOMES)
+const RunOutcome = require('../../shared/runoutcome.js');   // the line's stop codes and outcomes (LINE_STOPS / LINE_OUTCOMES)
 const Continuation = require('./line-continuation.js');
 const Accounting = require('./line-accounting.js');
 const owns = (o, k) => Object.prototype.hasOwnProperty.call(o, k);

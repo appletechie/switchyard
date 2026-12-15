@@ -104,7 +104,13 @@ test('watched CLI uses the real consent broker, run stream and isolated director
       process.stdout.write('The harness answered.');
     })`] };
   const choice = { ...spec, id: 'choice', args: [...spec.args, '--'], models: ['local/demo', 'small'] };
-  fs.writeFileSync(config, JSON.stringify([choice, spec]));
+  const traced = { id:'traced', label:'Tool trace', command:process.execPath, format:'codex', args:['-e', `
+    const item = { type:'command_execution', id:'one', command:'private-command', aggregated_output:'private-result' };
+    for (const row of [{type:'item.started', item}, {type:'item.completed', item:{...item,exit_code:1}},
+        {type:'item.completed',item:{type:'agent_message',text:'Tool failed.'}},
+        {type:'turn.completed',usage:{input_tokens:11,output_tokens:6}}]) console.log(JSON.stringify(row));
+  `] };
+  fs.writeFileSync(config, JSON.stringify([choice, traced, spec]));
   fs.writeFileSync(path.join(fx.workspace, 'agent.roster.json'), JSON.stringify({ version: 1, updatedAt: Date.now(),
     agents: [
       { agentId:'agent', name:'Demo', system:'Demo', model:'test-model', approvalMode:'ask', executionProfile:'this-computer' },
@@ -186,6 +192,17 @@ test('watched CLI uses the real consent broker, run stream and isolated director
     assert.equal(chosen.at(-1).payload.reason, 'done');
     assert.equal(chosen.find(e => e.name === 'agent.run.start').payload.model, 'local/demo');
     assert.deepEqual(JSON.parse(fs.readFileSync(file)).args, ['--model', 'local/demo']);
+    fs.unlinkSync(file);
+    const tracedTurn = await turn('once', { ...body, harness:'traced' });
+    const history = await fx.json('GET','/api/runs?agent=agent&runId='+tracedTurn.at(-1).payload.runId);
+    const row = history.body.runs[0];
+    assert.equal(row.harness,'traced');
+    assert.equal(row.telemetry,'external');
+    assert.equal(row.spendUnknown,true);
+    assert.equal(row.tokens,17);
+    assert.equal(row.toolTrace[0].name,'external.command_execution');
+    assert.equal(row.toolTrace[0].isError,true);
+    assert.doesNotMatch(JSON.stringify(row), /private-command|private-result/);
   } finally { await fx.dispose(); }
 });
 

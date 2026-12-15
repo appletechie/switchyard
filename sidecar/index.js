@@ -7,6 +7,9 @@
 'use strict';
 
 const http = require('node:http');
+// Boot-only deployment choice. Never inferred from a browser route or save.
+const EXTERNAL_ONLY = process.env.SWITCHYARD_RUNTIME_MODE === 'external-only';
+const MANAGED_DISABLED = 'This deployment uses external runtimes only. Choose an installed CLI for direct text chat. Managed workflows are unavailable.';
 const fsp = require('node:fs/promises');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -197,6 +200,8 @@ function googleRelayGuard() {
   return googleRelayGuardInstance;
 }
 function selectProvider(opts) {
+  // A final boundary for auxiliary passes, specialist providers and fallbacks.
+  if (EXTERNAL_ONLY) throw Error(MANAGED_DISABLED);
   // KIMI REGION (#70): every Kimi adapter — runs, catalogs, probes, fallbacks, extra accounts — talks to the API of
   // the region its sign-in was minted in. An empty or stock regional base resolves to that region; a custom proxy
   // URL the Commander set is kept. opts.kimiRegion names an extra account's region; otherwise the primary's.
@@ -250,7 +255,7 @@ const SummaryLedger = require('./summary-ledger.js');                 // a paid 
 const SummaryCover = require('./summary-cover.js');                   // which canonical rows a fold's note stands for (the claim a record makes)
 const TurnDual = require('./turn-dual.js');
 const TurnWindow = require('./turn-window.js');
-const TurnKinds = require('../frontend/app/turnkinds.js');   // turn identity: the turnId grammar and mints the page and phone host share
+const TurnKinds = require('../shared/turnkinds.js');   // turn identity: the turnId grammar and mints the page and phone host share
 const TurnDirective = require('./turn-directive.js');   // turn identity: which turn a run answers, directive reuse by turnId, the run.start echo
 const UserText = require('../frontend/app/usertext.js');   // the one flattener of a message's text parts (each reader names its policy)
 const { setStationSecretSource } = require('./child-env.js');   // station-secret-free env for every helper process
@@ -342,6 +347,9 @@ const LineResume = require('./routing/line-resume.js');   // the one resume owne
 const LineHold = require('./routing/line-hold.js');   // the saved hold of a job that stopped at a reviewer's gate (line-hold lane): origin mapping here, the build in the runner
 const { foldLineIntoFire } = require('./routing/line-fire.js');   // a routine's line: answer + stop note, spend, stop facts (quick win 25)
 const OperationsReview = require('./operations-review');
+const OperationsStatus = require('./operations-status');
+const OperationsReports = require('./operations-reports');
+const operationsSources = OperationsReports.sourceReceipts();
 const { routineRunIdentity, runsAsCommand, isRoutineTrigger } = require('./routine-identity.js');   // a routine run's identity + command rule, shared by the tick and Run Now (quick win 31)
 const RunWire = require('./run-wire.js');   // the ONE {provider, model} decision every entry point asks (runWireFor, run-wire-resolver lane)
 const { makeStepTest } = require('./routing/steptest.js');   // the conveyor STEP-THROUGH TEST engine (/api/routing/steptest)
@@ -397,9 +405,9 @@ const { makeProjectDiscovery } = require('./project-discovery.js'); // bounded c
 const nightpatch = require('./nightpatch.js');            // NS-5b: pure patch-apply target resolver (never touches an un-blessed root / main)
 const Autopilot = require('../frontend/app/autopilot.js'); // NS-1: the pure, node-exportable anti-slop ACT pipeline (reused, not rewritten)
 const CronHumanMod = require('../frontend/app/cronhuman.js');   // schedule -> plain English for routine tool replies
-const RunOutcome = require('../frontend/app/runoutcome.js');   // TYPED OUTCOMES: how a run ended, as ONE code every surface reads (the page loads the same module)
+const RunOutcome = require('../shared/runoutcome.js');   // TYPED OUTCOMES: how a run ended, as ONE code every surface reads (the page loads the same module)
 const LeadOutcome = require('./lead-outcome.js');   // TYPED OUTCOMES: the lead's outcome at runOnceCore's own decisions (before its buffered end is stamped)
-const Autonomy = require('../frontend/app/autonomy.js');   // NS-1: the pure posture engine (summary/normalize) — the SERVER reads the same shape the dial writes
+const Autonomy = require('../shared/autonomy.js');   // NS-1: the pure posture engine (summary/normalize) — the SERVER reads the same shape the dial writes
 const Interests = require('./interests.js');               // SCOUT lane 1: pure topic-interest engine (EWMA histogram + evidence-grounded extraction)
 const Scout = require('./scout.js');                        // SCOUT lane 2: pure drafting gates + recipe parse + the honest mint ledger
 const Discovery = require('./discovery.js');                // ENVIRONMENT DISCOVERY: blessed-root scan findings with verbatim citations (pure half)
@@ -549,7 +557,7 @@ const { makeRealtimeVoice } = require('./realtime-voice.js');       // browser W
 const { makeStationBridge } = require('./station-bridge.js');   // page-side command channel for station tools
 const { makeNativeStt } = require('./native-stt.js');                // keyless Windows dictation fallback for OAuth Live voice
 const Classify = require('../frontend/app/classify.js');   // the SAME task-vs-talk classifier the browser uses
-const Pipeline = require('../frontend/app/pipeline.js');   // the ONE routing-plan compiler/resolver (router.js loads the same module) — used here for a side-effect-free dispatch peek
+const Pipeline = require('../shared/pipeline.js');   // the ONE routing-plan compiler/resolver (router.js loads the same module) — used here for a side-effect-free dispatch peek
 const sharedSpecialties = require('../shared/specialties.js');   // Class Loadouts S1: the ONE class catalog — no hardcoded class prose here
 // the specialist classes as {id, tagline}, composed from the shared catalog so team.summon's class list +
 // the [ORCHESTRATION] teamNote never drift from the Recruitment Bay (single source of truth).
@@ -6987,6 +6995,7 @@ const stationBridge = makeStationBridge({ emit: (name, payload) => { try { sse.b
 const chanEmitValidated = makeEmitter(chanBus, e => console.warn('[channel-event]', e.kind, e.event, (e.errors || []).join(';')));
 let cliReplayForgets = 0;   // memories forgotten since boot: half of the Claude Code replay ledger's forget epoch (cliReplayEpoch)
 const chanEmit = (name, payload) => { if (name === 'memory.forget') cliReplayForgets += 1; try { return chanEmitValidated(name, redact(payload)); } catch (_) {} };
+const operationsLive = OperationsStatus.liveTools(payload => chanEmit('operations.changed', payload));
 /* ---- STEP-IN (2026-09-29): the station-wide browser HANDOFF host. An agent that hits a login / 2FA / CAPTCHA calls
    browser.need_human; its run parks HERE (own id, own 30-minute wait — never the /api/run consent socket) and the
    station shows the agent's live browser in the STEP-IN window. State changes ride the SAME validated SSE bus as
@@ -8822,6 +8831,11 @@ function pairCronJobWires(jobs) {
   return { jobs: out, changed };
 }
 cronJobs = loadCronJobs();
+const runtimeRegistry = require('./runtime-registry').makeRegistry({
+  externalOnly: EXTERNAL_ONLY,
+  root: WORKSPACES, write: (file, value) => writeFileDurable({ fs, path }, file, JSON.stringify(value)),
+  agents: () => agentRoster, jobs: () => cronJobs, redact: text => redact(text)
+});
 // review 4a: a routine store this workspace never sealed (the upgrade) is sealed now, as it is, so it is not obeyed unsealed for long
 if (Array.isArray(authoritySealBoot.migrating) && authoritySealBoot.migrating.indexOf('cron.jobs.json') >= 0 && cronJobs.length) {
   try { saveCronJobs(); } catch (e) { failNote('authority-seal.cron.upgrade', e); }
@@ -8932,7 +8946,12 @@ function saveCronJobs() {   // throws on failure (the CRUD routes let it surface
   // tmp so concurrent writers never collide), then best-effort fsync the directory after (Windows-safe). Same
   // durability the ledger/runs appends already get; the protected-state helper also snapshots the prior good
   // envelope to cron.jobs.json.bak before replacing main, so a torn/corrupt main never boots as amnesiac.
-  const intended = cronStore.toEnvelope(cronJobs, job => {
+  let jobsWithReports = cronJobs;
+  try {
+    jobsWithReports = OperationsReports.withReports(cronJobs, () =>
+      runStore.list(null, { limit: 500 }).map(r => runView('runs', r)).filter(Boolean), operationsSources);
+  } catch (e) { failNote('operations.report', e); } // diagnostics must never block settlement
+  const intended = cronStore.toEnvelope(jobsWithReports, job => {
     if (job.noAgent === true) return null;
     const dockId = observe.dockOf(job.agentId, job.dockId) || undefined;   // same stale-dock fallback as the actual fire
     return observe.intakeReceiptFor({ agentId: job.agentId, dockId,
@@ -9352,6 +9371,7 @@ const { deliverCronResult, cronPreflightConfig, cronDeliveryNote } = routineDeli
 
 const cronDriver = makeCronDriver({
   getJobs: () => cronJobs,
+  canClaim: job => runtimeRegistry.worker.canClaim(job),
   // setJobs persists the driver's computed store UNDER the lock (G4.3). Inside a lock-wrapped applyTick this
   // is a re-entrant nested acquire (no double-take, no premature release), so the ADVANCE-before-run write is
   // always serialized with the fire. A direct call (finishFire settling after the tick released the lock)
@@ -9397,6 +9417,12 @@ const cronDriver = makeCronDriver({
     const fireItem = scope.start ? cronItems.get(scope.start) : null;
     if (fireItem && !asked) fireItem.unattended = scope;
     const work = () => {
+      const job = cronStore.getJob(cronJobs, opts.cronJobId);
+      if (runtimeRegistry.worker.selected(job)) {
+        // Server-only discriminator. Never copy a route from the prompt.
+        if (asked) throw Error('This isolated routine runs only on its approved schedule.');
+        return runOnce({ ...opts, key: '', workerEntry: true });
+      }
       if (first && first.indexOf(WORKSHOP_MARK) === 0) {
         return runWorkshopShift(opts.agentId, { runId: opts.runId, emit: opts.emit, signal: opts.signal, origin: 'workshop', cronJobId: opts.cronJobId });
       }
@@ -9428,8 +9454,9 @@ const cronDriver = makeCronDriver({
   emit: cronEmitNotify, newId: () => crypto.randomUUID(), newAbort: () => new AbortController(), now: () => Date.now(),
   getKey: (provider) => cronKeyFor(provider),
   providerForJob: (job) => cronProviderFor(job),
-  wireForJob: (job) => cronWireFor(job),   // the routine's ONE {provider, model} resolution (run-wire.js), the same Run Now reads
-  hasCredential: (provider, key) => cronHasCredential(provider, key),
+  wireForJob: (job) => runtimeRegistry.worker.selected(job)
+    ? { provider: 'isolated', model: 'worker-policy' } : cronWireFor(job),
+  hasCredential: (provider, key, job) => runtimeRegistry.worker.selected(job) || cronHasCredential(provider, key),
   credentialError: (provider) => engineCredentialError(provider, 'this scheduled routine'),   // #89: the ONE sentence Run Now says too
   defaultModel: CRON_DEFAULT_MODEL, maxRunMs: CRON_MAX_RUN_MS, maxConsecutiveFailures: CRON_MAX_CONSECUTIVE_FAILURES,
   maxWallMs: CRON_MAX_WALL_MS,                             // a run that keeps heartbeating but never ends is stopped here
@@ -10019,7 +10046,9 @@ function unattendedReadings(provider) {
 function unattendedRail(now) {
   const may = new Map();
   const signsIn = pid => { if (!may.has(pid)) { let v = false; try { v = !!auxCeilingRoute(pid); } catch (e) { failNote('unattended.rail-route', e); } may.set(pid, v); } return may.get(pid); };
-  return UnattendedAdmission.railTally(unattendedRecords().filter(r => signsIn(r.provider)), now, unattendedResumedAt, UNATTENDED_LIMITS);
+  const records = unattendedRecords().filter(r => signsIn(r.provider));
+  if (runtimeRegistry.worker.mode !== 'off') records.push(...runtimeRegistry.worker.charges());
+  return UnattendedAdmission.railTally(records, now, unattendedResumedAt, UNATTENDED_LIMITS);
 }
 
 /* unattendedHold — THE check. origin: who started the run (UnattendedAdmission.ORIGINS; anything else is a person, never held);
@@ -11315,6 +11344,7 @@ function nightshiftUserRunCount() {
 // have avoided (cold on both paths → tier not hot, or nothing eligible) costs no budget. Safety reads fail closed:
 // an unproven budget/provider/readiness gate stands down as `precheck-error` and is retried on a later tick.
 function nightshiftPrecheck() {
+  if (EXTERNAL_ONLY) return { ok:false, reason:'no-provider' };
   try {
     // LANE L — COST GATE (pre-spend). The leash is spent at ACCEPT time; a beat's FIRST model call then dies with
     // reason 'budget' (loop.js) if a cross-run pool is exhausted — so with the day/global/agent pool dry every
@@ -12446,6 +12476,7 @@ let loopTimer = null;
 // a loop is "live" if it could ever fire again; a stopped/dormant/paused one cannot, so it must not hold a timer.
 function anyLiveLoop() { return (loopJobs || []).some(l => l && l.enabled !== false && l.state !== 'stopped' && l.state !== 'dormant'); }
 function loopTick() {
+  if (EXTERNAL_ONLY) return;
   if (updateHolding()) return;   // an update barrier is up: no iteration may start
   try { loopDriver.applyTick(Date.now()); } catch (e) { console.warn('[loops] tick error:', (e && e.message) || e); }
   // stand the timer down once nothing can fire — a station with no live loops pays nothing.
@@ -13284,6 +13315,7 @@ async function runQuestRefreshCycle(why, admittedProviderId) {
 // the gate + launch (called by the timer AND nudged after confirm/dismiss so "caught up" feels immediate).
 // stampCycle fires BEFORE the async cycle so a slow/failed pass still spends the cadence (no tick-hammering).
 function questRefreshTick() {
+  if (EXTERNAL_ONLY) return;
   if (processFaultQuiesced) return;
   if (process.env.SWITCHYARD_V0_QUEST_REFRESH === '0') return;
   if (questRefreshingNow) return;
@@ -15050,6 +15082,10 @@ const ROUTES = [
   { m: 'GET', exact: '/api/local-voice/status', h: media.handleLocalVoiceStatus },
   { m: 'POST', qsplit: '/api/local-voice/warm', h: media.handleLocalVoiceWarm },
   { m: 'POST', exact: '/api/local-voice/transcribe', h: media.handleLocalVoiceTranscribe },
+  { m: 'GET', exact: '/api/runtimes', h: handleRuntimes },
+  { m: 'POST', exact: '/api/runtimes/assign', h: handleRuntimes },
+  { m: 'GET', qsplit: '/api/runtimes/review', h: handleRuntimes },
+  { m: 'POST', exact: '/api/runtimes/review', h: handleRuntimes },
   { m: 'GET', exact: '/api/harnesses', h: handleHarnesses },
   { m: 'GET', qsplit: '/api/harnesses/models', h: handleHarnessModels },
   { m: 'POST', exact: '/api/run', h: handleRun, errorPolicy: runFailPolicy },
@@ -15523,7 +15559,9 @@ const ROUTES = [
   { m: 'POST', exact: '/api/taste/keep-style', h: handleTasteKeepStyle },   // DESIGN ANCHOR: ★ KEEP THIS STYLE -> station-wide taste with the run's real reference
   { m: ['GET', 'POST'], qsplit: '/api/growth/ratings', h: handleGrowthRatings },
   { m: 'GET', prefix: '/api/runs', h: serveRuns },
+  { m: ['GET','POST'], exact: '/api/business', h: handleBusiness },
   { m: 'GET', qsplit: '/api/operations/review', h: serveOperationsReview },
+  { m: 'GET', qsplit: '/api/operations/status', h: serveOperationsStatus },
   { m: 'GET', qsplit: '/api/recipes/drift', h: serveRecipeDrift },   // qsplit: ?recipeId= narrows
   { m: 'GET', prefix: '/api/autonomy/ledger', h: serveAutonomyLedger },   // NS-0: recent autonomy decisions
   { m: 'GET', prefix: '/api/transcript', h: serveTranscript },
@@ -20139,6 +20177,10 @@ function handleLifecycleQuit(req, res) {
    agent's current tool name at snapshot time (it rides the per-run event stream), so it is omitted rather than
    guessed. If a cheap source appears later, add a `tools:[{agentId,tool}]` field. */
 function handleStateSnapshot(req, res) {
+  res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(stateSnapshot()));
+}
+function stateSnapshot() {
   const out = { ts: Date.now(), runs: [], prompts: [], summons: [], queues: [] };
   const seenRunIds = new Set();
   // THE RUN TABLE: every run runOnce drives (hub entry runs, chain hops, step tests, routine hops, /v1, a turn queued behind its
@@ -20178,6 +20220,7 @@ function handleStateSnapshot(req, res) {
         // worker's ask also outlives its lead's turn: it carries what a reloaded page needs to file and answer it
         // (the conversation, what it asks for) — the same fields its permission.prompt carried (askHuman)
         const row = { runId: runId, agentId: (ask && ask.workerAgentId) || agentId, promptId: promptId };
+        if (ask && ask.askedAt) row.askedAt = ask.askedAt;
         if (ask && ask.tool) row.tool = ask.tool;   // additive: a reloaded floor words a question (brief.ask) as one, not an approval
         if (ask && ask.exactCommand === true) row.exactCommand = true;   // additive (GHSA-2hpj #4): a reloaded card offers no ALWAYS for a command
         if (ask && ask.tooLongForSession === true) row.tooLongForSession = true;   // additive (final review B8): …nor "for this session" for a long one
@@ -20195,8 +20238,7 @@ function handleStateSnapshot(req, res) {
   try {
     for (const [agentId, depth] of queueDepth) { if (depth > 0) out.queues.push({ agentId: agentId, depth: depth }); }
   } catch (_) {}
-  res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-  res.end(JSON.stringify(out));
+  return out;
 }
 
 /* GET /api/agents/affinity — the station's PROVEN social graph, for the world's idle life.
@@ -20693,6 +20735,9 @@ function cronPreviewOf(scheduleStr, tzIn) {
 async function handleCronRun(req, res) {
   let body; try { body = JSON.parse(await readBody(req, 4096)) || {}; } catch (e) { res.writeHead(400); return res.end('bad json'); }
   const job = cronStore.getJob(cronJobs, String(body.id || ''));
+  if (runtimeRegistry.worker.selected(job)) {
+    return respondJson(res, 409, { error: 'This isolated routine runs only on its approved schedule.' });
+  }
   if (!job) { res.writeHead(404, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: 'no such routine' })); }
   if (cronStore.undeliveredCount(job) >= cronStore.MAX_PENDING_DELIVERIES) {
     res.writeHead(409, { 'Content-Type': 'application/json' });
@@ -21516,6 +21561,11 @@ async function handleQuestsUpdate(req, res) {
       const ok = await questStore.tickStep(id, body.stepKey, body.note, Date.now());
       return json(200, { ok: !!ok });
     }
+    if (op === 'verifyStep') {
+      const ok = await questStore.verifyStep(id, body.stepKey, redact(body.evidence), Date.now());
+      if (ok) operationsLive.invalidate();
+      return json(ok ? 200 : 409, ok ? { ok: true } : { ok: false, error: 'Choose an unconfirmed reported step and describe its evidence in at least 10 characters.' });
+    }
     if (op === 'attest') {
       const r = await questStore.attest(id, { agentId: body.agentId, runId: body.runId, evidence: body.evidence }, Date.now());
       if (!r || !r.ok) return json(200, { ok: false, error: (r && r.error) || 'could not attest completion' });
@@ -22251,7 +22301,7 @@ async function handleWorkshopDecide(req, res) {
     catch (e) { applied = { ok: false, error: 'apply crashed: ' + ((e && e.message) || e) }; }
     if (applied.ok) {
       if (item) { try { await workshopStore.complete(agentId, item.id); } catch (_) {} }   // decided; keep the archive
-      try { await deliverableStore.record(lifecycleRow('kept', agentId, runId, item, man), Date.now()); }
+      try { await deliverableStore.record({ ...lifecycleRow('kept', agentId, runId, item, man), placement: 'branch', branch: applied.branch, commit: applied.commit }, Date.now()); }
       catch (_) { return json(500, { ok: false, error: 'the patch landed, but its library record could not be saved', applied: true, branch: applied.branch, commit: applied.commit }); }
       nightshiftDecideLearn(agentId, runId, true);   // approve → learn + thread writeback (it genuinely landed)
       try { chanEmit('workshop.decided', { agentId, runId, decision: 'keep', branch: applied.branch, root: applied.root }); } catch (_) {}
@@ -22294,7 +22344,7 @@ async function handleWorkshopDecide(req, res) {
   // kept = decided: retire the backlog item so /pending never re-lists (and the card never resurrects) a kept
   // build. The run dir stays in the workshop as an archive; unlike discard, the title is NOT denylisted.
   if (item) { try { await workshopStore.complete(agentId, item.id); } catch (_) {} }
-  try { await deliverableStore.record(lifecycleRow('kept', agentId, runId, item, man), Date.now()); }
+  try { await deliverableStore.record({ ...lifecycleRow('kept', agentId, runId, item, man), placement: 'saved' }, Date.now()); }
   catch (_) { return json(500, { ok: false, error: 'the files were copied, but their library record could not be saved', destPath: destPath, copied: copied }); }
   // Keep never launches Explorer/Finder. A loopback API token or renderer IPC
   // message is not proof of a fresh human gesture; return the path for manual use.
@@ -23369,6 +23419,8 @@ async function handleAgentDelete(req, res) {
     console.warn('[agent.delete] roster drop failed:', (e && e.message) || e);
     return json(500, { ok: false, error: 'could not persist roster removal' });
   }
+  try { runtimeRegistry.dropAgent(agentId); } catch (e) { failNote('agent.delete.runtime', e); }
+  try { await businessService().dropAgent(agentId); } catch (e) { failNote('agent.delete.business', e); }
   const archived = [];
   // the Commander's taste given on this agent's work outlives the agent: it moves to the hero's notebook BEFORE the
   // notebook is archived (FeedbackMemory.adoptTaste — a delete used to silently drop every rating it ever got)
@@ -24476,6 +24528,28 @@ function openRunAnswer(res, sink, receipt) {
   res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
 }
 
+async function handleRuntimes(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  const url = new URL(req.url, 'http://127.0.0.1');
+  try {
+    if (req.method === 'GET') {
+      const data = url.pathname === '/api/runtimes' ? runtimeRegistry.describe()
+        : runtimeRegistry.worker.review(url.searchParams.get('id'));
+      return respondJson(res, 200, data);
+    }
+    const body = JSON.parse(await readBody(req, 4096));
+    if (authoritySeal.held || processFaultQuiesced || updatePreparation.isFrozen()) {
+      return respondJson(res, 409, { error: 'Runtime changes are temporarily paused.' });
+    }
+    const data = url.pathname === '/api/runtimes/assign' ? runtimeRegistry.assign(body)
+      : runtimeRegistry.worker.review(body.id, body.decision);
+    return respondJson(res, 200, data);
+  } catch (e) {
+    if (!res.headersSent) return respondJson(res, 400, { error: e.code || e instanceof SyntaxError || e instanceof TypeError
+      ? 'Runtime request failed. Check the settings and try again.' : String(e.message).slice(0, 150) });
+  }
+}
+
 async function handleHarnessModels(req, res) {
   const id = new URL(req.url, 'http://127.0.0.1').searchParams.get('id');
   res.setHeader('Cache-Control', 'no-store');
@@ -24514,8 +24588,9 @@ async function handleRun(req, res) {
   // …and says WHERE the Commander is: the roster persona is the desktop's (COMMS panel, Approve/Deny buttons, one-tap FORK
   // rows), so a terminal run is told the truth after it, the REMOTE_NOTE pattern. Exact match, opt-in.
   let external;
-  try { external = HarnessRun.select(body); }
+  try { runtimeRegistry.check(body); external = HarnessRun.select(body); }
   catch (e) { res.writeHead(400); return res.end(e.message); }
+  if (EXTERNAL_ONLY && !external) return respondJson(res, 409, { error:MANAGED_DISABLED, code:'managed_disabled' });
   if (external) {
     // An external CLI owns its model, sign-in and tools. No provider credentials
     // or fallback routes from the page may accompany it.
@@ -25124,7 +25199,25 @@ async function runOnce(o) {
      be answered "Sent" and never read (review 2026-10-02). */
   if (o && typeof o === 'object') { const joined = run.join(o.signal); if (joined !== o.signal) o.signal = joined; }
   let threw = null;
-  try { return await runOnceQueued(o, run); }
+  try {
+    if (o.workerEntry === true) {
+      run.running();
+      return await runtimeRegistry.worker.run(o, {
+        emit: run.entry.guard(outcomeSink(operationsLive.tee(o.emit, 'isolated'))),
+        record: row => runStore.record(row),
+        active: () => !cronHalted && !authoritySeal.held && !processFaultQuiesced && !updatePreparation.isFrozen(),
+        remaining: () => UNATTENDED_LIMITS.railTokens > 0
+          ? UNATTENDED_LIMITS.railTokens - unattendedRail(Date.now()).tokens : Infinity
+      });
+    }
+    if (EXTERNAL_ONLY && !o.externalHarness && !(o.noAgent === true && o.cronScript)) {
+      RunTable.refuseRun(run.entry.guard(outcomeSink(o.emit)), {
+        agentId:o.agentId || 'agent', runId:o.runId, trigger:o.trigger || 'directive', model:String(o.model || '')
+      }, { message:MANAGED_DISABLED, reason:'error', failureCode:'managed_disabled' });
+      return { reason:'error', text:'' };
+    }
+    return await runOnceQueued(o, run);
+  }
   catch (e) { threw = e || new Error(String(e)); throw e; }   // the throw still reaches the caller: its own bookkeeping reads it
   finally { settleRun(run, threw, o && o.emit, o || {}); run.release(); }
 }
@@ -25354,7 +25447,7 @@ async function runOnceCore(o) {
   if (o.externalHarness) {
     const sink = observer.tee(o.emit, { runId, agentId, streamId: o.streamId, trigger: 'directive', surface: 'interactive',
       projectRoot: o.projectRoot, prompt: () => require('./observer.js').lastUserText(messages) });
-    const emit = runTable.get(runId).guard(outcomeSink(sink));
+    const emit = runTable.get(runId).guard(outcomeSink(operationsLive.tee(sink, 'external')));
     externalRuns.add(runId);
     try {
       return await HarnessRun.run(o, {
@@ -25738,7 +25831,8 @@ async function runOnceCore(o) {
         if (view) { try { sse.broadcast(name, redact(view)); } catch (_) {} }
       }
     : rawEmit);
-  const emit = runEntry ? runEntry.guard(chainEmit) : chainEmit;
+  const watchedEmit = operationsLive.tee(chainEmit, providerId);
+  const emit = runEntry ? runEntry.guard(watchedEmit) : watchedEmit;
   // every up-front refusal below is ONE balanced receipt (start, its coded error, end) through that chain (RunTable.refuseRun)
   const refuse = (r, startModel) => RunTable.refuseRun(emit, { agentId, runId, trigger, model: startModel === undefined ? model : startModel, extra: runStartExtra }, r);
 
@@ -27966,6 +28060,7 @@ async function runOnceCore(o) {
     // observe BEFORE the tool-output budget clip below, so the collector parses the tool's REAL result text.
     if (!internalBriefControl) {
       try { execution.observeCompletion({ callId: c.id, name: c.name, args: c.args, tool: liveTool, scope: liveTool && liveTool.scope, result: r }); } catch (_) { /* evidence telemetry never breaks work */ }
+      if (o.cronJobId) try { operationsSources.observe(runId, c, r); } catch (e) { failNote('operations.source', e); }
       try { execution.observeArtifact({ toolName: c.name, args: c.args, result: r }); } catch (_) { /* never breaks a run */ }
     }
     // The registry parks a result only when that ONE result crosses its cap. The run-wide cap can still clip a
@@ -30461,7 +30556,10 @@ async function handleActivityBeacon(req, res) {
 // lastBeatAt, nextEligibleAt (cooldown clears), and `binding` (the gate currently blocking a beat, or null when
 // one would fire this instant). Reads the pure planner's decision so status == what the tick would actually do.
 function handleNightshiftStatus(req, res) {
-  const now = Date.now();
+  res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(nightshiftSnapshot(Date.now())));
+}
+function nightshiftSnapshot(now, compact = false) {
   // statusDecision folds the pre-spend readiness precheck into the pure gates, so status == what the tick would
   // actually do: when the pure gates clear but the local precheck says the beat couldn't reach a model call, the
   // binding is 'readiness' (a pre-spend stand-down that spends NO leash).
@@ -30519,6 +30617,7 @@ function handleNightshiftStatus(req, res) {
   out.draftReason = out.buildMode === 'build' ? null : (summary.buildsUnattended ? 'no-workshop-grant' : 'reach');
   // the readiness detail behind a binding:'readiness' stand-down (dims usable / recent runs vs the hot bars).
   out.readiness = nightshiftReadinessView();
+  if (compact) return out;
   // PRIOR WORK (audit item 1): what the next beat will be told is "already built" for the declared focus, and the
   // undecided build a near-duplicate proposal would be converted into continuing. Straight from the stores.
   out.priorWork = (() => {
@@ -30532,8 +30631,7 @@ function handleNightshiftStatus(req, res) {
         items: list.map(p => ({ title: p.title, status: p.status, at: p.at, where: p.where })) };
     } catch (_) { return null; }
   })();
-  res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-  res.end(JSON.stringify(out));
+  return out;
 }
 
 // the declared focus as a truthful-telemetry view: the persisted focus (what the night is actually chasing), plus
@@ -33707,11 +33805,82 @@ function withRunTruth(row) {
 /* GOLDEN-RUN DRIFT (2026-08-22): every recipe's latest run compared against its own good history, computed from
    the durable run rows (newest-first) — never a second ledger. `?recipeId=` narrows to one; default every recipe
    seen in the newest 500 rows. Per-agent scoping deliberately absent: a recipe is station-wide provenance. */
+// Read the independent gates together. The scheduler reports the first
+// binding only, so presence can otherwise mask an exhausted token window.
+function operationsGates(now) {
+  const provider = cronProviderFor({ agentId: NIGHTSHIFT_AGENT });
+  const route = auxRoute(provider || '');
+  const spend = governor.admit('nightshift', { providerId: provider, agentId: NIGHTSHIFT_AGENT });
+  const waiting = futileBeatHold(NIGHTSHIFT_AGENT);
+  return {
+    enabled: !!commanderPosture.summary()?.actsUnattended,
+    busy: concurrencyGate.inFlight(NIGHTSHIFT_AGENT) > 0,
+    applies: !!(route && auxCeilingRoute(route) && UNATTENDED_LIMITS.railTokens > 0),
+    window: UNATTENDED_LIMITS.windowPct > 0
+      ? UnattendedAdmission.windowReading(route, unattendedReadings(route), now, UNATTENDED_LIMITS) : null,
+    waiting: waiting?.why?.title || (waiting ? 'Review the previous deliverable.' : ''),
+    routing: !!(nightshiftBeatBuilds(NIGHTSHIFT_AGENT) && routingHold()),
+    spend: !spend ? '' : spend.gate === 'check' ? 'precheck-error' : spend.unknown ? 'spend-unknown' : 'budget',
+    missingProvider: !cronModelFor({ agentId: NIGHTSHIFT_AGENT }) || !cronHasCredential(provider, cronKeyFor(provider))
+  };
+}
+
+// Validate pending files just as the decision surface does. A restored
+// pending item wins over its old 'kept' receipt after an undo.
+async function operationsWorkshop() {
+  const pending = [], superseded = new Set();
+  for (const agentId of workshopAgentIds()) {
+    for (const item of workshopStore.read(agentId).backlog) {
+      const runId = item.builtRunId;
+      if (!runId) continue;
+      const id = 'workshop:' + agentId + ':' + runId;
+      superseded.add(id);
+      if (pending.length >= 80) continue;
+      const man = await validateWorkshopManifest(agentId, runId);
+      if (man) pending.push({ id, runId, agentId, title: man.title, status: 'pending', createdAt: workshopBuiltAtOf(item) });
+    }
+  }
+  return pending.concat(deliverableStore.list().filter(item => !superseded.has(item.id)));
+}
+
+async function operationsStatus() {
+  const now = Date.now();
+  return OperationsStatus.read({
+    now, redact, live: stateSnapshot, liveFor: operationsLive.get,
+    schedule: () => cronStateSnapshot(now),
+    runs: () => runStore.list(null, { limit: 501, since: now - 86400001, through: now })
+      .map(r => runView('runs', r)).filter(Boolean),
+    night: () => nightshiftSnapshot(now, true),
+    gates: () => operationsGates(now),
+    rail: () => ({ ...unattendedRail(now), limit: UNATTENDED_LIMITS.railTokens }),
+    workshop: operationsWorkshop,
+    quests: () => questStore.list(), journey: () => journeyStore.read(),
+    decisions: () => autonomyLedger.list({ limit: 100 }), loops: () => loopJobs
+  });
+}
+async function serveOperationsStatus(req, res) {
+  try { return respondJson(res, 200, await operationsStatus()); }
+  catch (err) {
+    failNote('operations.status', err);
+    return respondJson(res, 500, { error: 'Operations status unavailable' });
+  }
+}
+
 function operationsReview() {
   const now = Date.now();
   const rows = runStore.list(null, { limit: 501, since: now - 86400001 })
     .filter(r => r && runView('briefing', r));
   return OperationsReview.summarize(rows, loopJobs, now, now - Math.floor(process.uptime() * 1000));
+}
+var businessController;
+function businessService() {
+  if (!businessController) businessController = require('./business').createBusiness({
+    root:WORKSPACES, operations:operationsStatus, roster:agentRoster, readBody, respond:respondJson
+  });
+  return businessController;
+}
+function handleBusiness(req,res) {
+  return businessService()(req,res);
 }
 function serveOperationsReview(req, res) {
   try { return respondJson(res, 200, operationsReview()); }

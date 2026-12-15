@@ -19,8 +19,14 @@ services:
       SWITCHYARD_CONNECTOR_ENCRYPTION_KEY: "${SWITCHYARD_CONNECTOR_ENCRYPTION_KEY:?Set a stable 32-byte hex key}"
       SWITCHYARD_BROWSER_DOWNLOAD: "0"
       SWITCHYARD_DESK_CODE_TO_LOG: "1"
+      SWITCHYARD_RUNTIME_MODE: "${SWITCHYARD_RUNTIME_MODE:-mixed}"
+      SWITCHYARD_WORKER_MODE: "${SWITCHYARD_WORKER_MODE:-off}"
+      SWITCHYARD_WORKER_POLICY: "${SWITCHYARD_WORKER_POLICY:-[]}"
+      SWITCHYARD_WORKER_OPENAI_KEY: "${SWITCHYARD_WORKER_OPENAI_KEY:-}"
+      SWITCHYARD_WORKER_ANTHROPIC_KEY: "${SWITCHYARD_WORKER_ANTHROPIC_KEY:-}"
     volumes:
       - home:/home/node
+      - runtime-ipc:/run/switchyard-runtime:ro
     ports:
       - "${SWITCHYARD_BIND_IP:?Set the private host IP}:18787:8080"
     labels:
@@ -61,5 +67,38 @@ services:
     labels:
       traefik.enable: "false"
 
+  # Standalone, idle by default. A failed worker cannot block gateway startup.
+  runtime-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    network_mode: none
+    user: "1000:1000"
+    init: true
+    read_only: true
+    restart: unless-stopped
+    cpus: 1.0
+    mem_limit: 768m
+    pids_limit: 80
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    tmpfs:
+      - /tmp:size=64m,mode=1777,nosuid,nodev,noexec
+    volumes:
+      - runtime-ipc:/run/switchyard-runtime
+    healthcheck:
+      test: ["CMD", "/opt/node", "-e", "if (!require('node:fs').statSync('/run/switchyard-runtime/worker.sock').isSocket()) process.exit(1)"]
+      interval: 20s
+      timeout: 4s
+      retries: 3
+    labels:
+      traefik.enable: "false"
+    logging:
+      options:
+        max-size: "1m"
+        max-file: "2"
+
 volumes:
   home:
+  runtime-ipc:

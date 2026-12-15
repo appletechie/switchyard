@@ -486,6 +486,7 @@ export function createOrchestrationLayer(THREE, matLib) {
       }));
       const bead = new THREE.Mesh(pulseBeadGeo, beadMat);
 
+      g.name = 'delegation-link';
       g.add(line, glowLine, bead);
       g.visible = false;
       fxGroup.add(g);
@@ -502,6 +503,7 @@ export function createOrchestrationLayer(THREE, matLib) {
         color: CYAN_HEX, emissive: new THREE.Color(CYAN_HEX), emissiveIntensity: 1.5, roughness: 0.25, metalness: 0.2,
       }));
       const mesh = new THREE.Mesh(handoffCubeGeo, m);
+      mesh.name = 'delegation-packet';
       mesh.castShadow = false;
       mesh.visible = false;
       fxGroup.add(mesh);
@@ -583,7 +585,7 @@ export function createOrchestrationLayer(THREE, matLib) {
   }
 
   /* ---------- Frame Update ---------- */
-  function update(snapshot, dt, now) {
+  function update(snapshot, dt, now, reducedMotion = !!snapshot?.reducedMotion) {
     const snap = snapshot || {};
     const T = snap.T || 12;
     const tDt = clamp(typeof dt === 'number' && dt > 0 ? dt : 0.016, 0.001, 0.1);
@@ -726,10 +728,16 @@ export function createOrchestrationLayer(THREE, matLib) {
       const k = links[i];
       if (!k) continue;
       let x1 = null, z1 = null, x2 = null, z2 = null;
-      if (typeof k.x1 === 'number' && typeof k.z1 === 'number' && typeof k.x2 === 'number' && typeof k.z2 === 'number') {
+      // Follow both live agent bodies. The floor's legacy event has pixel
+      // coordinates even when both agents are within 40px of the left wall.
+      const from = bodyMap.get(k.fromId), to = bodyMap.get(k.toId);
+      if (from && to && [from.px, from.py, to.px, to.py].every(Number.isFinite)) {
+        x1 = from.px / T; z1 = from.py / T;
+        x2 = to.px / T; z2 = to.py / T;
+      } else if (typeof k.x1 === 'number' && typeof k.z1 === 'number' && typeof k.x2 === 'number' && typeof k.z2 === 'number') {
         x1 = k.x1; z1 = k.z1; x2 = k.x2; z2 = k.z2;
       } else if (typeof k.fromX === 'number' && typeof k.fromY === 'number' && typeof k.toX === 'number' && typeof k.toY === 'number') {
-        const isPx = k.inPx !== false && (Math.abs(k.fromX) > 40 || Math.abs(k.toX) > 40 || k.inPx === true);
+        const isPx = k.inPx !== false && (k.fromId != null || Math.abs(k.fromX) > 40 || Math.abs(k.toX) > 40 || k.inPx === true);
         x1 = toWorldCoord(k.fromX, T, isPx);
         z1 = toWorldCoord(k.fromY, T, isPx);
         x2 = toWorldCoord(k.toX, T, isPx);
@@ -747,7 +755,7 @@ export function createOrchestrationLayer(THREE, matLib) {
       const dist = Math.hypot(x2 - x1, z2 - z1);
       const apex = clamp(0.85 + dist * 0.14, 0.85, 2.2);
       const age = k.t0 != null ? Math.max(0, tNow - k.t0) : 1000;
-      const grow = clamp(age / 450, 0.08, 1.0);
+      const grow = reducedMotion ? 1 : clamp(age / 450, 0.08, 1.0);
       const returning = !!k.tEnd;
       const endAge = returning ? Math.max(0, tNow - k.tEnd) : 0;
       const alpha = returning ? clamp(1 - Math.max(0, endAge - 900) / 700, 0, 1) : 1;
@@ -764,7 +772,7 @@ export function createOrchestrationLayer(THREE, matLib) {
       fillArcBuffer(slot.glowGeo, x1, 0.62, z1, x2, 0.62, z2, apex + 0.05, grow);
 
       // Traveling energy pulse bead along the arched conduit
-      const uBead = returning
+      const uBead = reducedMotion ? 0.5 : returning
         ? clamp(1 - endAge / 900, 0, 1)
         : ((tNow * 0.0011 + i * 0.37) % 1.0) * grow;
       const u1 = 1 - uBead;
@@ -786,7 +794,7 @@ export function createOrchestrationLayer(THREE, matLib) {
     let handoffIdx = 0;
     for (let i = 0; i < handoffs.length; i++) {
       const h = handoffs[i];
-      if (!h) continue;
+      if (!h || reducedMotion) continue;
       const prog = typeof h.progress === 'number'
         ? clamp(h.progress, 0, 1)
         : clamp((tNow - (h.t0 || 0)) / 720, 0, 1);
@@ -914,5 +922,11 @@ export function createOrchestrationLayer(THREE, matLib) {
     ownedTexs.length = 0;
   }
 
-  return { group, update, dispose };
+  function stats() {
+    return {
+      links: linkPool.filter(slot => slot.group.visible).length,
+      packets: handoffPool.filter(slot => slot.mesh.visible).length,
+    };
+  }
+  return { group, update, dispose, stats };
 }

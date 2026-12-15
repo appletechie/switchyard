@@ -26,7 +26,7 @@
        TWO lines rather than one. That is the safe direction: under-merging can only make a dock terminal
        (a line that did not run, visible and re-triggerable), never buy a stage the work never entered. */
 'use strict';
-const Pipeline = require('../../frontend/app/pipeline.js');
+const Pipeline = require('../../shared/pipeline.js');
 
 const key = (x, y) => x + ',' + y;
 

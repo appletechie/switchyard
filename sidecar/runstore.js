@@ -52,9 +52,9 @@
   // failopen.note — the tagged SYNC swallow (per-tag count + throttled warn): a fail-open catch must never be invisible.
   const { note: failNote } = (typeof require === 'function') ? require('./failopen.js') : { note: function (tag, e) { console.warn('[failopen] ' + tag + ':', (e && e.message) || e); } };
   // TYPED OUTCOMES: the one outcome resolver (frontend/app/runoutcome.js) — every new row records the code every surface reads
-  const RunOutcome = (typeof require === 'function') ? require('../frontend/app/runoutcome.js') : ((typeof globalThis !== 'undefined' && globalThis.RunOutcome) || null);
+  const RunOutcome = (typeof require === 'function') ? require('../shared/runoutcome.js') : ((typeof globalThis !== 'undefined' && globalThis.RunOutcome) || null);
   // TURN IDENTITY: the turnId grammar and the quote capacity (frontend/app/turnkinds.js, the module the page loads too)
-  const TurnKinds = (typeof require === 'function') ? require('../frontend/app/turnkinds.js') : ((typeof globalThis !== 'undefined' && globalThis.TurnKinds) || null);
+  const TurnKinds = (typeof require === 'function') ? require('../shared/turnkinds.js') : ((typeof globalThis !== 'undefined' && globalThis.TurnKinds) || null);
 
   // Sets, not object literals: `({a:1})['constructor']` is truthy, so an object-literal allowlist
   // silently admits every Object.prototype key — and these keys come off persisted/model-supplied data.
@@ -226,7 +226,7 @@
       const name = str(t.name).slice(0, 80);
       if (!callId || !name) continue;
       out.push({
-        callId, name, ok: !!t.ok, isError: !!t.isError,
+        callId, name, ok: !!t.ok, isError: !!t.isError, ...(t.incomplete ? { incomplete: true } : {}),
         ms: nonnegative(t.ms), summary: str(t.summary).slice(0, TOOL_SUMMARY_MAX),
         startedAt: nonnegative(t.startedAt), endedAt: nonnegative(t.endedAt)
       });
@@ -432,6 +432,11 @@
         projectRoot: str(e.projectRoot).slice(0, PROJECT_ROOT_MAX),   // deliverable organization (additive): the BLESSED project folder this run was scoped to ('' when unscoped/unblessed)
         deliverable: deliverableNote(e.deliverable),                  // deliverable organization (additive): the agent's own PROSE name for the work (null when it never named it)
         reasoningEffort: str(e.reasoningEffort).trim().slice(0, 20),
+        ...(e.telemetry === 'external' || e.telemetry === 'worker' ? {
+          harness: str(e.harness).slice(0, 40), requestedModel: str(e.requestedModel).slice(0, 160),
+          reportedModel: str(e.reportedModel).slice(0, 160), telemetry: e.telemetry,
+          ...(e.reviewId ? { reviewId: str(e.reviewId).slice(0, 64) } : {})
+        } : {}),
         model: modelName(e.model),   // H3.3/G6: actual model used, or explicit (unknown) as a last resort
         unmetered: !!e.unmetered,    // G6.2: subscription usage is counted, not summed as $0 spend
         ...(e.unpriced === true ? { unpriced: true } : {}),   // (additive) tokens with NO published price: its usd is unknown, not $0

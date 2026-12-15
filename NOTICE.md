@@ -1,5 +1,11 @@
 # Third-party notices & credits
 
+## Interface fonts
+
+Switchyard includes the Latin variable WOFF2 files for [Inter](frontend/assets/fonts/inter-LICENSE.txt) from `@fontsource-variable/inter` 5.3.2 and [JetBrains Mono](frontend/assets/fonts/jetbrains-mono-LICENSE.txt) from `@fontsource-variable/jetbrains-mono` 5.3.1. Both are distributed under the SIL Open Font License 1.1. The linked license files contain the authors' notices.
+
+## Skill recipes
+
 Switchyard bundles a library of **pure-prompt skill recipes** (`sidecar/skills/library/*.md`).
 Many are adaptations of MIT-licensed community skills. This file preserves the attribution
 and license notices for that upstream work, as the MIT License requires. The recipe text in

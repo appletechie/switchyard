@@ -2,7 +2,7 @@
    in-memory workspace. No host files, shell, network tools, or approval bypass. */
 'use strict';
 const { runAgentLoop: defaultLoop } = require('./loop.js');
-const RunOutcome = require('../frontend/app/runoutcome.js');   // TYPED OUTCOMES: a case's run completes only when it SUCCEEDED
+const RunOutcome = require('../shared/runoutcome.js');   // TYPED OUTCOMES: a case's run completes only when it SUCCEEDED
 const { digestSkill } = require('./skillevaluation.js');
 const FileBytes = require('./skills/file-bytes.js');   // a support file is read as its bytes, whatever form it is stored in
 const copy = v => JSON.parse(JSON.stringify(v));

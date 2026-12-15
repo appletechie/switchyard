@@ -3,7 +3,7 @@
 // Read existing task/run history; never learn a workflow from a prompt counter alone.
 const crypto = require('node:crypto');
 const { makeDurableJsonStore } = require('./durable-store.js');
-const RunOutcome = require('../frontend/app/runoutcome.js');   // TYPED OUTCOMES: an occasion's run is judged by its recorded outcome
+const RunOutcome = require('../shared/runoutcome.js');   // TYPED OUTCOMES: an occasion's run is judged by its recorded outcome
 const DAY = 86400000;
 const WINDOW = 60 * DAY;
 const MIN_GAP = 20 * 3600000;

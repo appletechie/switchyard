@@ -14,7 +14,7 @@
 'use strict';
 
 const http = require('node:http');
-const RunOutcome = require('../../frontend/app/runoutcome.js');
+const RunOutcome = require('../../shared/runoutcome.js');
 const { spawn } = require('node:child_process');
 
 function makeStationIO(client) {

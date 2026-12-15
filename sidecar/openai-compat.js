@@ -36,7 +36,7 @@ const nodeCrypto = require('node:crypto');
 const resultContract = require('./result-contract');
 const UserText = require('../frontend/app/usertext.js');
 // TYPED OUTCOMES: how a run ended, read through the ONE resolver every surface shares (frontend/app/runoutcome.js)
-const RunOutcome = require('../frontend/app/runoutcome.js');
+const RunOutcome = require('../shared/runoutcome.js');
 
 const DEFAULT_MAX_CONCURRENT = 0;   // unlimited by default; env SWITCHYARD_V1_MAX_CONCURRENT opts into a ceiling
 const MIN_KEY_LEN = 16;              // below this, refuse to enable (guessable key on a terminal-capable surface = RCE)

@@ -14,7 +14,7 @@
    Deps are injected (same pattern as makeChannelHub) so this module stays testable without a live sidecar. */
 'use strict';
 
-const RunOutcome = require('../frontend/app/runoutcome.js');   // how a routine's last fire ended, as the page reads it
+const RunOutcome = require('../shared/runoutcome.js');   // how a routine's last fire ended, as the page reads it
 const SchedulerState = require('./scheduler-state.js');
 const MAX_LIST = 25;                       // a chat readout is a glance, not a database dump
 const RESERVED_AWAY = ['on', 'off', 'list', 'status', 'now'];

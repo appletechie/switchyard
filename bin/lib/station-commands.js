@@ -9,7 +9,7 @@ const http = require('node:http');
 const core = require('./cli-core.js');
 const { makeStation, sourceOf, fmtDur, costText, toolName, oneLine, argDigest, askGlance, COMMAND_TOOLS } = require('./station-model.js');
 const { clean, trunc } = require('./tui.js');
-const RunOutcome = require('../../frontend/app/runoutcome.js');   // TYPED OUTCOMES: a run's end prints its outcome-aware reason
+const RunOutcome = require('../../shared/runoutcome.js');   // TYPED OUTCOMES: a run's end prints its outcome-aware reason
 
 function pad(s, n) { const t = trunc(clean(s), n); return t + ' '.repeat(Math.max(0, n - [...t].length)); }
 

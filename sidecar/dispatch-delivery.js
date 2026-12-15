@@ -1,5 +1,5 @@
 'use strict';
-const Kinds = require('../frontend/app/turnkinds.js');
+const Kinds = require('../shared/turnkinds.js');
 /* THE ACCEPTED ANSWER IS THE WORKER'S WORDS, so it quotes whatever the worker (and its repair run) read (turn identity commit 11): the sessions
    named on their run records (quotes + quotesAt; the saturated ['*'] included) become the final row's stamp, and a delete of one of them takes
    the row with it. {} when neither read another session. */

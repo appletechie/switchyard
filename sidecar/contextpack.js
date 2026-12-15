@@ -42,7 +42,7 @@
   // got the caller's redact, so a key typed once rode every later RECENT ACTIVITY line.
   const node = typeof module !== 'undefined' && module.exports && typeof require === 'function';
   const ps = node ? require('./prompt-scrub.js') : null;
-  const api = factory(ps ? ps.scrubStored : null, ps ? ps.withHeld : null, node ? require('../frontend/app/turnkinds.js') : root.TurnKinds);
+  const api = factory(ps ? ps.scrubStored : null, ps ? ps.withHeld : null, node ? require('../shared/turnkinds.js') : root.TurnKinds);
   if (node) module.exports = api;
   else { (root.SK = root.SK || {}).contextpack = api; }
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (defaultScrub, withHeld, TurnKinds) {

@@ -3,7 +3,7 @@
    Invalid/future data is retained opaquely. It must never become an executable partial walk. */
 'use strict';
 const crypto = require('node:crypto');
-const RunOutcome = require('../../frontend/app/runoutcome.js');
+const RunOutcome = require('../../shared/runoutcome.js');
 const MAX_BYTES = 2 * 1024 * 1024, MAX_DEPTH = 16, MAX_ATTEMPTS = 1024, MAX_PARTS = 512, MAX_FILES = 64;
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const plain = x => !!x && typeof x === 'object' && !Array.isArray(x) && (Object.getPrototypeOf(x) === Object.prototype || Object.getPrototypeOf(x) === null);

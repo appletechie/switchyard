@@ -78,7 +78,7 @@
    Counted (failopen tags, ids only, never text): turn.recovery.ids-ignored, turn.id-ignored, turn.reuse.conflict.agent,
    turn.reuse.conflict.input, turn.reuse.horizon. */
 'use strict';
-const TurnKinds = require('../frontend/app/turnkinds.js');
+const TurnKinds = require('../shared/turnkinds.js');
 const UserText = require('../frontend/app/usertext.js');
 const KeyTools = require('./tools/builtin/keys.js');
 const PromptScrub = require('./prompt-scrub.js');

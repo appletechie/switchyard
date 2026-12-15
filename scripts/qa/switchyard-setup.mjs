@@ -29,7 +29,7 @@ try {
       if (await js(expr)) return;
       await sleep(100);
     }
-    throw new Error('Timed out waiting for ' + expr);
+    throw new Error('Timed out waiting for ' + expr + ' ' + JSON.stringify([...errors]) + ' ' + await js("document.querySelector('#hq-error')?.innerText"));
   }
   async function click(selector) {
     const el = 'document.querySelector(' + JSON.stringify(selector) + ')';
@@ -52,6 +52,7 @@ try {
     await cdp.send('Emulation.setDeviceMetricsOverride', { width,height,deviceScaleFactor:1,mobile:false });
     assert.ok(await js("document.querySelector('#screen-splash').scrollWidth <= document.querySelector('#screen-splash').clientWidth"));
   }
+  if (process.env.SWITCHYARD_SCREENSHOTS) await capture(cdp, process.env.SWITCHYARD_SCREENSHOTS, 'welcome');
   await click('#sp-press');
   await js("document.querySelector('#in-name').value = 'Techie'");
   await click('#btn-setup-next');
@@ -73,16 +74,78 @@ try {
   await until(routed);
   assert.ok(await js('HarnessPicker.needsProfile(Workstreams.active())'));
   if (webgl) await until("document.querySelector('#stage-3d-host canvas')");
-  if (process.env.SWITCHYARD_SCREENSHOTS) {
-    await sleep(3500);
-    await capture(cdp, process.env.SWITCHYARD_SCREENSHOTS, webgl ? 'workspace' : 'fallback');
+  await sleep(1000);
+  const screen = async name => {
+    if (!process.env.SWITCHYARD_SCREENSHOTS) return;
+    await sleep(500);
+    await capture(cdp, process.env.SWITCHYARD_SCREENSHOTS, name);
+  };
+  await until("document.querySelector('#hq-connection')?.dataset.live==='true'");
+  await sleep(900);
+  await screen(webgl?'workspace':'fallback');
+  const action = id => click('[data-hq="'+id+'"]');
+  const navigate = id => click('#hq-top [data-id="'+id+'"]');
+  await action('limits');
+  await until("document.querySelector('#hq-modal[open]')?.innerText.includes('Rolling weighted tokens')");
+  await action('close');
+  await navigate('Missions');
+  await action('draft');
+  await until("Array.from(document.querySelectorAll('dialog[open]')).some(d=>d.innerText.includes('Isolated workers are off'))");
+  await js("document.querySelector('dialog[open]').close()");
+  await navigate('Missions');
+  await until("document.querySelector('#hq-page [data-hq=plan]')");
+  await screen('missions');
+  await navigate('Team');
+  await action('staff');
+  await js("document.querySelector('#hq-modal select').value='arbitrage'");
+  await click('#hq-modal form button');
+  await until("!document.querySelector('#hq-modal[open]')");
+  await screen('team');
+  await navigate('Missions');
+  await action('plan');
+  await js("document.querySelector('#hq-modal input[name=objective]').value='Compare 3 verified quotes'");
+  await click('#hq-modal form button');
+  await until("document.querySelector('#hq-page [data-hq=assignment]')");
+  await navigate('Finance');
+  await action('start');
+  await until("document.querySelector('#hq-page [data-hq=add]')");
+  await screen('finance');
+  await action('add');
+  await js("for (let [k,v] of Object.entries({title:'Sample item',url:'https://example.org/item',ask:'7.99'}))document.querySelector('#hq-modal input[name='+k+']').value=v");
+  await click('#hq-modal form button');
+  await until("document.querySelector('#hq-page [data-hq=listing]')");
+  await action('listing');
+  assert.equal(await js("!!document.querySelector('#hq-modal [data-hq=verify]')"), false);
+  await action('close');
+  await action('import');
+  await js(`{
+    const transfer = new DataTransfer();
+    const sample = [{title:'Second item',url:'https://example.org/second',seen:new Date().toISOString().slice(0,10)}];
+    transfer.items.add(new File([JSON.stringify(sample)],'test.json',{type:'application/json'}));
+    document.querySelector('#hq-modal input[name=file]').files = transfer.files;
+  }`);
+  await click('#hq-modal form button');
+  await until("document.querySelectorAll('#hq-page [data-hq=listing]').length===2");
+  await navigate('Operations');
+  await click('#hq-team [data-hq=chat]');
+  await until("document.body.classList.contains('hq-chat')");
+  await click('#topbar .hq-back');
+  await cdp.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+  for(const [width,height] of [[390,844],[768,550],[1440,900]]){
+    await cdp.send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
+    await sleep(200);
+    assert.ok(await js("document.querySelector('#screen-game').scrollWidth<=document.querySelector('#screen-game').clientWidth+1"));
+    if(width===390) await screen('mobile');
   }
   await js("window.__beforeResume = true");
   await cdp.send('Page.reload', { ignoreCache:true });
   await until('!window.__beforeResume && ' + routed);
+  await until("document.querySelector('#hq-connection')?.dataset.live==='true'");
+  await navigate('Finance');
+  await until("document.querySelectorAll('#hq-page [data-hq=listing]').length===2");
   if (webgl) await until("document.querySelector('#stage-3d-host canvas')");
   assert.deepEqual([...errors], []);
-  console.log('Switchyard setup passed with a custom harness, explicit model, safe profile and resume.');
+  console.log('Switchyard setup, operations, team, paper trial and resume passed.');
 } finally {
   cdp?.ws.close();
   if (chrome && chrome.exitCode === null && !chrome.signalCode) {

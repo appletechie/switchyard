@@ -5,6 +5,7 @@ import { TERRAIN_THEMES } from './terrain-3d.js';
 
 const skies = new Set(['galaxy', 'belt', 'nursery']);
 export function backdropState(id) {
+  if (id === 'foundry') return { id, terrain: null, sky: null };
   const terrain = TERRAIN_THEMES.includes(id) ? id : null;
   const sky = skies.has(id) ? id : null;
   return { id: terrain || sky || 'void', terrain, sky };

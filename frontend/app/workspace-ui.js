@@ -115,7 +115,7 @@ const WorkspaceUI = typeof document === 'undefined' ? {} : (() => {
   // panelBright (−100…100, default 0) is the tube's BRIGHTNESS knob: above 0 it lifts the panel glass's black
   // level toward the phosphor colour (never toward white); below 0 it takes the panels DOWN toward true black
   // (Andrew 10-01: "it doesnt get dark enough"). 0 = the shipped look, untouched.
-  function defaults() { return { theme: 'amber', themeHue: 35, themeSat: 100, themeGlow: 100, borderColor: 'default', panelBright: 0, roomLighting: 0, textScale: 0, flicker: true, crtGlass: 'full', staticLevel: 100, sound: true, soundHum: true, soundHeartbeat: true, hints: true, backdrop: 'void', sessionRow: 'compact', keepComputerAwake: false, notifyPrefs: notifyDefaults() }; }
+  function defaults() { return { theme: 'amber', themeHue: 35, themeSat: 100, themeGlow: 100, borderColor: 'default', panelBright: 0, roomLighting: 0, textScale: 0, flicker: false, crtGlass: 'dulled', staticLevel: 0, sound: true, soundHum: true, soundHeartbeat: true, hints: true, backdrop: 'foundry', sessionRow: 'compact', keepComputerAwake: false, notifyPrefs: notifyDefaults() }; }
   // All sources, including imported backups, must resolve to a known mode or a literal color.
   function resolveBorderColor(value) {
     if (value === 'theme' || value === 'default') return value;

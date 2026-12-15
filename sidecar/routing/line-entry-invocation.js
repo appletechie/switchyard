@@ -3,7 +3,7 @@
 'use strict';
 const C = require('./line-continuation.js');
 const Verdict = require('./verdict.js');
-const RunOutcome = require('../../frontend/app/runoutcome.js');
+const RunOutcome = require('../../shared/runoutcome.js');
 const { isDeepStrictEqual } = require('node:util');
 const copy = value => JSON.parse(JSON.stringify(value));
 function refusal(message, cause) {

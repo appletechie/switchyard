@@ -4,29 +4,9 @@
    build mode never jumps the sky. Originally a single hardcoded deep-space field; now a small
    REGISTRY of backdrops the commander picks (station-wide, persisted in the WorkspaceUI store).
 
-   THE LAW OF THIS FILE, in order of importance:
-
-   1. THE VOID IS THE DEFAULT. It was frozen byte-identical from 2026-07-14 until 2026-09-05, when
-      Andrew asked for it to be improved in place (structured nebulas, stepped twinkle, sparkle).
-      Its CHARACTER is still the law: sparse cold points on real black, faint distant gas, no
-      parallax, the same drift. Never decorate it with bodies.
-      On 2026-07-14 a galaxy + ringed planet were added to it and Andrew had them reverted
-      (514386de: "keep the sky to starfield + nebulas + band + meteor"). That call stands.
-      Richer space lives in THE NURSERY, which is opt-in. Never decorate the default.
-      Corollary, learned the hard way on 2026-07-24: a NEW backdrop must not be the default
-      plus decoration either. The first attempt at richer space reused this file's own
-      nebula/dust/twinkle recipe and added bodies on top, and read exactly as what it was —
-      "just the void with planets". A backdrop earns its place by INVERTING the default's
-      signature, not by extending it.
-   2. A BACKDROP IS NOT A WALLPAPER. Anything at a finite distance below the station MUST
-      parallax with the camera, or the eye reads "picture behind a picture" instantly. Deep
-      space is the one honest exception — it has no near reference, so THE VOID's depths are
-      0/0 and it stays nailed to the screen exactly as before.
-   3. THE CAMERA NEVER TILTS. Every backdrop is a thing seen from directly above, at altitude.
-      No horizon, no sun in frame, no "up". The station floats; you look past it, straight down.
-
-   Structure:
-     - shared helpers: seeded PRNG, star tints, wrapped puff stamps, toroidal tile draw
+   Foundry is the default floor. Preserve the optional Void sky as the sparse
+   deep-space selection for existing stations. Sky artwork keeps its original
+   parallax, while industrial tiles move with the camera.
      - shared weather: the rare meteor and the very rare bolide (space backdrops opt in)
      - BACKDROPS registry: each { label, build(w,h,rnd) -> state, draw(ctx,w,h,now,cam,st) }
      - dispatch: variant-aware tile cache, resize settling, public API
@@ -1967,9 +1947,34 @@ const SpaceBG = (() => {
 
   /* ---------------------------------------------------------------------- registry ---- */
 
-  const BACKDROPS = { void: VOID_BG, galaxy: GALAXY_BG, belt: BELT_BG, nursery: NURSERY_BG, ocean: OCEAN_BG, city: CITY_BG };
-  const ORDER = ["void", "galaxy", "belt", "nursery", "ocean", "city"];
-  const DEFAULT_ID = 'void';
+  // Shared 2D fallback and appearance preview for the physical WebGL yard.
+  const FOUNDRY = {
+    label: 'Foundry', blurb: 'Concrete workshop and amber service rails', base: '#19212c',
+    fixedTile: () => 512,
+    build() {
+      const cv = mkCv(512, 512), c = cv.getContext('2d');
+      for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) {
+        const x = i * 64, y = j * 64;
+        c.fillStyle = ['#232f3d','#24313d','#283340'][(i + j) % 3];
+        c.fillRect(x + 1, y + 1, 63, 63);
+        c.fillStyle = '#4e5966'; c.fillRect(x + 2, y + 1, 61, 1);
+        c.fillStyle = '#151f28'; c.fillRect(x + 5, y + 5, 2, 2);
+      }
+      c.fillStyle = '#101722'; c.fillRect(90, 0, 45, 512);
+      c.fillStyle = '#526677';
+      for (const x of [93, 129]) c.fillRect(x, 0, 3, 512);
+      for (let y = 0; y < 512; y += 32) {
+        c.fillStyle = '#2c3b49'; c.fillRect(97, y, 31, 5);
+        c.fillStyle = '#ce8830'; c.fillRect(76, y + 4, 3, 22);
+        if (!(y % 128)) { c.fillStyle = '#ffc572'; c.fillRect(141, y + 7, 4, 12); }
+      }
+      return { cv };
+    },
+    draw(ctx, w, h, now, cam, st) { tile2(ctx, st.cv, w, h, parX(cam, .65), parY(cam, .65)); },
+  };
+  const BACKDROPS = { foundry: FOUNDRY, void: VOID_BG, galaxy: GALAXY_BG, belt: BELT_BG, nursery: NURSERY_BG, ocean: OCEAN_BG, city: CITY_BG };
+  const ORDER = ["foundry", "void", "galaxy", "belt", "nursery", "ocean", "city"];
+  const DEFAULT_ID = 'foundry';
 
   const has = id => Object.prototype.hasOwnProperty.call(BACKDROPS, id);
   const resolve = id => (has(id) ? id : DEFAULT_ID);

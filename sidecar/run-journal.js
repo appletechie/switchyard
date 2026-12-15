@@ -32,7 +32,7 @@ const persist = require('./persist/index.js');
 // the bare attachment source, the one taint stamp that decays: analyze() must not let it hide a later source (taint-replay.js)
 const { ATTACHMENT_TAINT } = require('./taint.js');
 // the quote capacity and the one forget rule (frontend/app/turnkinds.js, the module the page and the store share)
-const TurnKinds = require('../frontend/app/turnkinds.js');
+const TurnKinds = require('../shared/turnkinds.js');
 
 const VERSION = 1;
 const MAX_STRING = 200000;

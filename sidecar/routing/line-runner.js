@@ -49,7 +49,7 @@
    and nowhere else. A hop has NO history unless its profile carries one: only a real chat's (the channel profile on a bindChats hub)
    does, and that history is the EARLIER jobs of the chat, read once per job and dock, so a loop-back carries the draft once. */
 'use strict';
-const RunOutcome = require('../../frontend/app/runoutcome.js');
+const RunOutcome = require('../../shared/runoutcome.js');
 const TurnView = require('../turn-view.js');
 const { hopError, lineStop, hopStopCode } = require('./line-fire.js');
 const crypto = require('node:crypto');

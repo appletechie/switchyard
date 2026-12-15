@@ -45,7 +45,7 @@ const MAX_TEXT = 8000;
 const MAX_CHUNK = 256 * 1024;
 const ID_RE = /^[A-Za-z0-9_.:-]{1,128}$/;
 const STREAM_RE = /^[A-Za-z0-9_-]{1,64}$/;
-const TurnKinds = require('../../frontend/app/turnkinds.js');   // the one turnId grammar (send's optional turn identity)
+const TurnKinds = require('../../shared/turnkinds.js');   // the one turnId grammar (send's optional turn identity)
 // a safe integer at or above `min`, else undefined (a phone's turn time or rowId is passed on only when it is one)
 const safeInt = (v, min) => (Number.isSafeInteger(v) && v >= min ? v : undefined);
 

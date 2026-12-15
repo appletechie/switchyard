@@ -52,7 +52,7 @@ const QuestLedgerStore = (() => {
       reward: String((r && r.reward) || 'a real outcome'),
       status: (r && r.status === 'done') ? 'done' : 'open',
       contract: { type: String(c.type || 'attest'), key: String(c.key == null ? '' : c.key) },
-      steps: Array.isArray(r && r.steps) ? r.steps.map(s => ({ key: String(s && s.key || ''), label: String((s && (s.label != null ? s.label : s.key)) || ''), done: !!(s && s.done), note: (s && s.note) || '' })) : [],
+      steps: Array.isArray(r && r.steps) ? r.steps.map(s => ({ key: String(s && s.key || ''), label: String((s && (s.label != null ? s.label : s.key)) || ''), done: !!(s?.done && (s.verifiedAt || r.status==='done')), note: (s && s.note) || '' })) : [],
       attest: at,
       declineNote: (r && r.declineNote && typeof r.declineNote === 'object') ? { at: Number(r.declineNote.at) || 0, note: String(r.declineNote.note || '') } : null,
       groundedIn: (r && r.groundedIn) || null,

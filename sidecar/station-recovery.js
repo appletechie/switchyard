@@ -100,6 +100,9 @@ function categoriesFor(rel) {
   const p = slash(rel).toLowerCase();
   const out = new Set();
   if (p === 'agent.roster.json' || /(^|\/)[a-z0-9_-]+\.save\.json$/.test(p)) out.add('agents');
+  if (p === '.runtime-assignments.json') out.add('agents');
+  if (p === '.runtime-reviews.json') { out.add('routines'); out.add('deliverables'); }
+  if (p === '_switchyard.business.json') out.add('tasks');
   if (/\.save\.json$/.test(p) || p === 'station.widgets.json') out.add('rooms_props');
   if (/transcript|history\.json$|chatmap\.json$|outbox\.json$|^channels\/delivery\.json$|runs\.jsonl$|\.run-journal\//.test(p)) out.add('conversations');
   if (/notebook|memory|personalization|dossier|goals|declined|threads/.test(p)) out.add('memories');
@@ -334,17 +337,40 @@ function offAfterRestore(rows, kind, id, sentence) {
    They stay plain 'include' stores so a torn one keeps its .bak promotion and its torn row: a store that does not parse
    is passed through unchanged, because it loads as empty and starts nothing. Returning the same bytes when nothing
    needs changing, and writing no row, is what keeps a second pass identical. */
-const QUIET_STORE = /^(?:loops|triggers|overseer|subagents|cron\.jobs)\.json$/i;
+const QUIET_STORE = /^(?:loops|triggers|overseer|subagents|cron\.jobs|\.runtime-reviews|_switchyard\.business)\.json$/i;
 const LOOP_ASLEEP = new Set(['stopped', 'done']);
+// A local recovery from another workspace also crosses the approval boundary.
+// A prior durable generation is eligible for promotion, so reset it too.
+function controllerImport(rel, raw) {
+  const main = slash(rel).replace(/\.bak$/i,'');
+  return /^(?:\.runtime-reviews|_switchyard\.business)\.json$/i.test(main)
+    ? quietStore(main,raw) : { data:raw, reauthentication:[] };
+}
 function quietStore(rel, raw) {
   const untouched = { data: raw, reauthentication: [] };
   let doc;
   try { doc = JSON.parse(raw.toString('utf8')); } catch (_) { return untouched; }
+  const p = slash(rel).toLowerCase();
+  if (p === '.runtime-reviews.json') {
+    // A matching pilot fingerprint is one of the requirements for worker
+    // cutover. A pending draft can later be kept, so unbind those too.
+    // Do not lose local draft text, duplicate guards or rolling reservations.
+    if (!Array.isArray(doc) || !doc.some(r => isObj(r) && Object.hasOwn(r,'fingerprint'))) return untouched;
+    for (const row of doc) if (isObj(row)) delete row.fingerprint;
+    return { data:Buffer.from(JSON.stringify(doc)), reauthentication:[{
+      kind:'approval', id:p, fields:['fingerprint'],
+      reason:'Worker drafts are retained. Review a new pilot here before enabling worker-only schedules.'
+    }] };
+  }
   if (!isObj(doc)) return untouched;
   const rows = [];
   const name = (row, fallback) => String((row && row.name) || fallback).slice(0, 120);
-  const p = slash(rel).toLowerCase();
-  if (p === 'loops.json') {
+  if (p === '_switchyard.business.json') {
+    if (!Object.hasOwn(doc,'confirmation')) return untouched;
+    delete doc.confirmation;
+    rows.push({ kind:'approval', id:p, fields:['confirmation'],
+      reason:'Review the restored ledger against your statements in Finance before confirming realized profit.' });
+  } else if (p === 'loops.json') {
     if (!Array.isArray(doc.loops)) return untouched;
     doc.loops = doc.loops.map((l, i) => {
       if (!isObj(l) || l.enabled === false || LOOP_ASLEEP.has(l.state)) return l;
@@ -1299,7 +1325,7 @@ function rehearse(opts) {
 
 module.exports = {
   SCHEMA, VERSION, REQUIRED_CATEGORIES, BUDGET_SKIP_REASON, EXPLICIT_BUDGET_REASON, BUNDLE_MAX_CHARS, SKIP_ROWS_LISTED,
-  capture, validate, writeBundleAtomic, readBundle, restore, rehearse, semanticFingerprint, bundleIntegrity, integrityGaps, restoreGate, restorePreview, trustedRequirements, shellName, shellCommand,
+  capture, validate, writeBundleAtomic, readBundle, restore, rehearse, semanticFingerprint, bundleIntegrity, integrityGaps, restoreGate, restorePreview, trustedRequirements, shellName, shellCommand, controllerImport,
   browserKeyIsSecret, categoriesFor,
   _internals: { sanitizeManagedJson, restorePlan, classifyPolicy, completeness, sha256, budgetTier, rowChars, compactSkipped, unsafePathReason, renameRetry }
 };

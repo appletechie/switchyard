@@ -28,13 +28,13 @@
      This module holds no policy of its own here: it TRANSPORTS the origin, the compiled plan decides. */
 'use strict';
 const { mergeFiles, productOf } = require('./work-product.js');
-const Pipeline = require('../../frontend/app/pipeline.js');
+const Pipeline = require('../../shared/pipeline.js');
 const { note: failNote } = require('../failopen.js');   // tagged fail-open: a swallowed ledger/barrier error stays visible
 const LineFire = require('./line-fire.js');   // the stop note's ONE wording (the routine paths fold a line the same way)
 const { withoutHostNotes } = require('../projectbless.js');   // #81: the host's note to the person is not a stage's work
 const Verdict = require('./verdict.js');   // the VERDICT channel (pure parser + reviewer brief)
 const Continuation = require('./line-continuation.js');
-const RunOutcome = require('../../frontend/app/runoutcome.js');   // a hop's outcome word, for the per-hop evidence a hold saves
+const RunOutcome = require('../../shared/runoutcome.js');   // a hop's outcome word, for the per-hop evidence a hold saves
 const crypto = require('node:crypto');
 const { holdOf } = require('./saved-hold.js');   // a saved floor that went held between two hops: said as a refusal, never as the last stage
 

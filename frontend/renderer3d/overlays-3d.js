@@ -6,6 +6,25 @@
 
 import { PROP_LABELS } from './props-3d.js';
 
+// Use the same source as the inspector. Never infer a blocker from an idle
+// pose or promote an action from the last snapshot after a disconnect.
+export function workNotice(agent) {
+  const status = agent?.status;
+  if (status !== 'blocked' && status !== 'review' && status !== 'running') return null;
+  const label = status === 'blocked' ? 'Blocked' : status === 'review' ? 'Review' : 'Running';
+  const color = status === 'blocked' ? '#ff9387' : status === 'review' ? '#ffd484' : '#62eddc';
+  const text = String((status === 'blocked' ? agent.reason : agent.action) || '').replace(/\s+/g, ' ').trim();
+  return { label, color, text, live: status === 'running', blocked: status === 'blocked' };
+}
+
+
+// The 2D character chatter is a sequence of sprite indices. It is decoration,
+// not a message. Do not print those raw numbers over the workstation.
+export function chatterText(value) {
+  const text = String(typeof value === 'string' ? value : value?.text || '').trim();
+  return /^\d+(?:,\d+)*$/.test(text) ? '' : text;
+}
+
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
 }
@@ -69,11 +88,89 @@ function propGlanceParts(p) {
  * Create a pooled DOM overlay controller anchored inside `hostEl` (#stage-wrap).
  * @param {HTMLElement} hostEl
  */
-export function createOverlays3D(hostEl) {
+export function createOverlays3D(hostEl, inspect) {
   const root = document.createElement('div');
   root.id = 'stage-3d-overlays';
   root.setAttribute('aria-hidden', 'true');
   if (hostEl) hostEl.appendChild(root);
+
+  // Interactive labels live outside the decorative, aria-hidden telemetry tree.
+  const labels = document.createElement('div');
+  labels.className = 'w3d-stations';
+  labels.setAttribute('role', 'group');
+  labels.setAttribute('aria-label', 'Inspect workstations');
+  hostEl?.appendChild(labels);
+  const controls = new Map();
+
+  function stationTag(bay, selectedId, project, w, h, placed) {
+    let tag = controls.get(bay.id);
+    if (!tag) {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'w3d-station';
+      el.dataset.lane = bay.id;
+      const name = document.createElement('span');
+      const status = document.createElement('small');
+      el.append(name, status);
+      tag = { el, name, status };
+      el.addEventListener('click', () => inspect(tag.agentId, bay.id));
+      labels.appendChild(el);
+      controls.set(bay.id, tag);
+    }
+    const { el } = tag;
+    const a = bay.agent;
+    tag.agentId = a?.id || null;
+    const state = a?.status || 'empty';
+    const selected = !!tag.agentId && tag.agentId === selectedId;
+    const description = [bay.title, a?.name, a ? state : 'No agent assigned',
+      workNotice(a)?.text].filter(Boolean).join(' · ');
+    const compact = w < 510;
+    const key = [description, selected, compact].join('|');
+    if (tag.key !== key) {
+      tag.key = key;
+      el.dataset.state = state;
+      el.classList.toggle('selected', selected);
+      el.title = description;
+      el.setAttribute('aria-label', 'Inspect ' + description);
+      tag.name.textContent = bay.title;
+      tag.status.textContent = compact || state === 'empty' || state === 'idle' ? '' :
+        state === 'review' ? 'Review' : state === 'blocked' ? 'Blocked' :
+        state === 'running' ? 'Running' : 'Unknown';
+    }
+    const center = project(bay.x, .2, bay.z);
+    const outer = project(bay.x + (bay.yaw ? bay.side * 2.42 : 0), .2,
+      bay.z + (bay.yaw ? 0 : bay.side * 2.42));
+    const behind = outer.y <= center.y;
+    const pt = behind ? project(bay.x, 2.18, bay.z) : center;
+    const width = bay.id === 'pod' ? 68 : w < 710 ? 84 : 98;
+    const height = tag.status.textContent ? 40 : 27;
+    // At fit zoom the rear three bays can project closer together than
+    // three buttons. Use the outside edge of each end bay for its tag.
+    let spread = 0;
+    if (bay.index === 0 || bay.index === 2) {
+      const step = (bay.width + .25) * (1 - bay.index);
+      const neighbor = project(bay.x + (bay.yaw ? 0 : step), .2, bay.z + (bay.yaw ? step : 0));
+      const dx = center.x - neighbor.x;
+      spread = Math.sign(dx) * clamp(width + 5 - Math.abs(dx), 0, Math.min(24, Math.abs(dx) * .3));
+    }
+    const x = Math.round(pt.x + spread - width / 2);
+    let y = Math.round(behind ? Math.min(outer.y, pt.y) - height - 5 : outer.y + 4);
+    // There is no label when a bay has scrolled off screen. At steep orbit
+    // angles omit a label rather than cover a request or move to another bay.
+    const fits = () => y > 53 && y + height < h - 5 && !placed.some(r =>
+      x < r.x + r.w + 3 && x + width + 3 > r.x && y < r.y + r.h + 3 && y + height + 3 > r.y);
+    if (!fits()) y = Math.round(project(bay.x, 2.04, bay.z).y - height - 3);
+    if (!fits()) y = Math.round(center.y + 8);
+    const visible = pt.visible && x > 2 && x + width < w - 2 && fits();
+    if (el.hidden === visible) el.hidden = !visible;
+    if (!visible) return;
+    placed.push({ x, y, w: width, h: height });
+    if (tag.width !== width) { tag.width = width; el.style.width = width + 'px'; }
+    if (tag.x !== x || tag.y !== y) {
+      tag.x = x; tag.y = y;
+      el.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)';
+    }
+  }
 
   let buildModeOn = false;
   let activeTheme = 'amber';
@@ -246,15 +343,17 @@ export function createOverlays3D(hostEl) {
     }
   }
 
-  function resolveHoverGlance(ov, T) {
+  function resolveHoverGlance(ov, T, notices) {
     if (!ov) return null;
 
     if (ov.hoverAgent) {
       const a = ov.hoverAgent;
       const wx = a.wx != null ? a.wx : (Number(a.px) || 0) / T;
       const wz = a.wz != null ? a.wz : (Number(a.py) || 0) / T;
+      const notice = notices.get(a.id);
       const status = a.awaiting
         ? 'AWAITING'
+        : notice ? [notice.label, notice.text].filter(Boolean).join(' · ')
         : a.working
         ? 'WORKING'
         : a.role
@@ -331,11 +430,14 @@ export function createOverlays3D(hostEl) {
 
   // Hysteresis keeps work labels stable when the trackpad rests near a threshold.
   let showDetails = true, closeUp = false;
-  function update(snapshot, projectFn, viewportW, viewportH, crewNames = true, tilePixels = 48) {
+  function update(snapshot, projectFn, viewportW, viewportH, crewNames = true, tilePixels = 48, bays = null, operations = null) {
     if (tilePixels < 25) showDetails = false;
     else if (tilePixels > 31) showDetails = true;
     if (tilePixels < 66) closeUp = false;
     else if (tilePixels > 74) closeUp = true;
+    const showBays = !!(bays?.length && !buildModeOn && viewportW >= 10 && viewportH >= 10 &&
+      crewNames && snapshot?.overlays?.overlaysOn !== false);
+    if (labels.hidden === showBays) labels.hidden = !showBays;
     names.begin();
     if (buildModeOn || !snapshot || !projectFn || viewportW < 10 || viewportH < 10) {
       names.end();
@@ -355,6 +457,12 @@ export function createOverlays3D(hostEl) {
     const ov = snapshot.overlays || {};
     const overlaysEnabled = ov.overlaysOn !== false;
     const placed = [];
+    const selectedId = operations?.selectedId;
+    const notices = new Map();
+    for (const op of operations?.agents || []) {
+      const notice = workNotice(op);
+      if (notice) notices.set(op.id, notice);
+    }
     const inViewport = (pt) => Boolean(
       pt && pt.visible &&
       pt.x >= -24 && pt.x <= effW + 24 &&
@@ -369,7 +477,7 @@ export function createOverlays3D(hostEl) {
     nagPool.begin();
 
     // 1. Hover glance (highest placement priority — Switchyard single-line glance)
-    const hoverInfo = resolveHoverGlance(ov, T);
+    const hoverInfo = resolveHoverGlance(ov, T, notices);
     if (hoverInfo && hoverInfo.title) {
       const pt = projectFn(hoverInfo.wx, hoverInfo.wy, hoverInfo.wz);
       if (inViewport(pt)) {
@@ -433,19 +541,21 @@ export function createOverlays3D(hostEl) {
       for (let i = 0; i < bodies.length; i++) {
         const b = bodies[i];
         if (!b || b.awaiting) continue;
+        const notice = notices.get(b.id);
         const ap = b.activityPlate;
         const hasGlyph = b.workGlyph && (typeof b.workGlyph === 'string' || b.workGlyph.name);
         const hasClock = b.runClock != null && b.runClock !== '';
-        if (!ap && !hasGlyph && !(b.working && hasClock)) continue;
+        if (!notice && !ap && !hasGlyph && !(b.working && hasClock)) continue;
 
         const hovered = ov.hoverAgent && (ov.hoverAgent.id === b.id || ov.hoverAgent === b);
-        const isFull = Boolean(hovered || (showDetails && ap && (ap.full || b.isHero || closeUp)));
-        plateEntries.push({ b, ap, hasGlyph, hasClock, isFull });
+        const isFull = Boolean(hovered || (showDetails && ap && (ap.full || b.isHero || closeUp)) ||
+          (notice && !notice.live && notice.text && (notice.blocked || selectedId === b.id || closeUp)));
+        plateEntries.push({ b, ap, hasGlyph, hasClock, isFull, notice });
       }
       plateEntries.sort((a, c) => Number(c.isFull) - Number(a.isFull));
 
       for (let i = 0; i < plateEntries.length; i++) {
-        const { b, ap, hasGlyph, isFull } = plateEntries[i];
+        const { b, ap, hasGlyph, isFull, notice } = plateEntries[i];
         const wx = b.wx != null ? b.wx : (Number(b.px) || 0) / T;
         const wz = b.wz != null ? b.wz : (Number(b.py) || 0) / T;
         const elev = b.seated ? 1.24 : 1.38;
@@ -453,13 +563,13 @@ export function createOverlays3D(hostEl) {
         if (!inViewport(pt)) continue;
 
         const name = String(b.name || b.id || 'AGENT').toUpperCase();
-        const task = ap && ap.task ? String(ap.task).replace(/\s+/g, ' ').trim() : '';
+        const task = notice && !notice.live ? notice.text : ap && ap.task ? String(ap.task).replace(/\s+/g, ' ').trim() : '';
         const rawToolName =
           (ap && (ap.tool || ap.name)) ||
           (hasGlyph ? (typeof b.workGlyph === 'string' ? b.workGlyph : b.workGlyph.name) : '');
         const rawToolTarget = ap && ap.target ? String(ap.target) : '';
         const toolStr = cleanToolLabel(rawToolName, rawToolTarget);
-        const isLive = Boolean((ap && ap.live) || hasGlyph || b.working);
+        const isLive = notice ? notice.live : Boolean((ap && ap.live) || hasGlyph || b.working);
 
         let clockStr = '';
         if (ap && ap.clock) {
@@ -472,11 +582,13 @@ export function createOverlays3D(hostEl) {
           clockStr = formatClock((Date.now() - ap.wallStart) / 1000);
         }
         const usdStr = ap ? formatUsd(ap) : '';
-        const metaStr = clockStr && usdStr ? `${clockStr} · ${usdStr}` : (clockStr || usdStr);
-        const summaryStr = isFull ? '' : !showDetails ? clockStr || 'working' :
-          task || (toolStr ? `▸ ${toolStr}` : 'working');
-        const toolRow = toolStr ? `▸ ${toolStr}` : (isLive ? '▸ working…' : '');
-        const suit = b.color || '#4ecedd';
+        const metaStr = notice && !notice.live ? notice.label : clockStr && usdStr ? `${clockStr} · ${usdStr}` : (clockStr || usdStr);
+        const summaryStr = isFull ? '' : notice && !notice.live
+          ? [notice.label, notice.text].filter(Boolean).join(' · ')
+          : notice?.text || (!showDetails ? clockStr || 'working' :
+          task || (toolStr ? `▸ ${toolStr}` : 'working'));
+        const toolRow = notice && !notice.live ? '' : toolStr || notice?.text || (isLive ? 'Working…' : '');
+        const suit = notice?.color || b.color || '#4ecedd';
 
         const key = `${name}|${isFull ? 1 : 0}|${isLive ? 1 : 0}|${metaStr}|${task}|${toolRow}|${summaryStr}|${suit}`;
         const item = platePool.acquire();
@@ -509,12 +621,11 @@ export function createOverlays3D(hostEl) {
       if (!b) continue;
       const speechText =
         typeof b.bubble === 'string' ? b.bubble : (b.bubble && b.bubble.text ? b.bubble.text : '');
-      const chatterText =
-        typeof b.chatter === 'string' ? b.chatter : (b.chatter && b.chatter.text ? b.chatter.text : '');
-      const txt = String(speechText || chatterText || '').trim();
+      const chatter = chatterText(b.chatter);
+      const txt = String(speechText || chatter || '').trim();
       if (!txt) continue;
 
-      const isChatter = !speechText && Boolean(chatterText);
+      const isChatter = !speechText && Boolean(chatter);
       const wx = b.wx != null ? b.wx : (Number(b.px) || 0) / T;
       const wz = b.wz != null ? b.wz : (Number(b.py) || 0) / T;
       const pt = projectFn(wx, b.seated ? 1.32 : 1.48, wz);
@@ -614,12 +725,12 @@ export function createOverlays3D(hostEl) {
       }
     }
 
-    // Idle names have the lowest priority. Omit a label instead of
+    // Idle names have the lowest crew priority. Omit a label instead of
     // displacing activity, speech, or a nearby crew member's name.
     if (crewNames && overlaysEnabled) {
       for (const b of bodies) {
-        if (!b || b.awaiting || b.working || b.workGlyph || b.activityPlate ||
-            b.bubble || b.chatter || b.id === ov.hoverAgent?.id) continue;
+        if (!b || notices.has(b.id) || b.awaiting || b.working || b.workGlyph || b.activityPlate ||
+            b.bubble || chatterText(b.chatter) || b.id === ov.hoverAgent?.id) continue;
         const pt = projectFn(b.px / T, b.seated ? 1.18 : 1.36, b.py / T);
         if (!pt?.visible || pt.y < 94 || pt.y > effH || pt.x < 18 || pt.x > effW - 18) continue;
         const label = String(b.name || b.id).toUpperCase();
@@ -638,6 +749,15 @@ export function createOverlays3D(hostEl) {
         applyPos(tag, x, y);
       }
     }
+    if (showBays) {
+      // Leave a clear click target for crew even if their label was omitted.
+      for (const b of bodies) {
+        if (!b) continue;
+        const point = projectFn(b.px / T, .6, b.py / T);
+        if (point?.visible) placed.push({ x: point.x - 8, y: point.y - 12, w: 16, h: 24 });
+      }
+      for (const bay of bays) stationTag(bay, selectedId, projectFn, effW, effH, placed);
+    }
     names.end();
     platePool.end();
     bubblePool.end();
@@ -649,6 +769,7 @@ export function createOverlays3D(hostEl) {
 
   function setBuildMode(on) {
     buildModeOn = !!on;
+    if (buildModeOn) labels.hidden = true;
     root.classList.toggle('is-hidden', buildModeOn);
   }
 
@@ -658,6 +779,8 @@ export function createOverlays3D(hostEl) {
   }
 
   function dispose() {
+    labels.remove();
+    controls.clear();
     names.dispose();
     platePool.dispose();
     bubblePool.dispose();

@@ -35,7 +35,7 @@
   const isCrewCallNote = (typeof require === 'function') ? require('./providers/provider.js').isCrewCallNote : null;
   // turn identity: the screen-capture turn this loop appends is tagged 'capture' (off-wire, a non-enumerable Symbol), so the
   // transcript files it as the station's capture, never as the Commander's words
-  const TurnKinds = (typeof require === 'function') ? require('../frontend/app/turnkinds.js') : ((typeof globalThis !== 'undefined' && globalThis.TurnKinds) || null);
+  const TurnKinds = (typeof require === 'function') ? require('../shared/turnkinds.js') : ((typeof globalThis !== 'undefined' && globalThis.TurnKinds) || null);
   const receiptApi = (typeof require === 'function') ? require('./providers/provider.js') : (globalThis.SK && globalThis.SK.providers && globalThis.SK.providers.provider);
 
   // tool-call argument repair (L2): recover mechanically-broken JSON from non-Anthropic models. Degrades to

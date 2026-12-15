@@ -36,7 +36,7 @@ const FAILED = new Set(FAILED_REASONS);
 
 // TYPED OUTCOMES: a row shipped only when its outcome SUCCEEDED; it failed when its outcome is a failure — the same four
 // FAILED_REASONS for an old row, and a 'done' end an error the run raised outranks (frontend/app/runoutcome.js)
-const RunOutcome = require('../../frontend/app/runoutcome.js');
+const RunOutcome = require('../../shared/runoutcome.js');
 const FAILED_OUTCOMES = new Set(['failed', 'refused', 'out_of_budget', 'step_limit']);
 const shippedRow = r => !!r && RunOutcome.ofRow(r).ok && provenWork(r);
 const failedRow = r => !!r && (FAILED.has(r.reason) || FAILED_OUTCOMES.has(RunOutcome.ofRow(r).outcome));

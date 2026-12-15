@@ -35,7 +35,7 @@
      cells([{ col, row, cols, rows }]) → the patches that put the shown picture back over those cells (where a plate stood) */
 'use strict';
 
-const RunOutcome = require('../../frontend/app/runoutcome.js');
+const RunOutcome = require('../../shared/runoutcome.js');
 const { endLook } = require('./station-model.js');
 // review r8: how an ended worker flies back, and its LOG line's style, per posture (station-model endLook)
 const FLIGHT_OF = { done: 'result', stopped: 'stopped', asked: 'asked', unfinished: 'unfinished', failed: 'failed' };

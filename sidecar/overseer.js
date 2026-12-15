@@ -5,8 +5,8 @@
 // are adopted by the page using their stable IDs. No credentials are persisted.
 const { makeDomainStore } = require('./domain-store.js');
 // the ONE goal-step predicate every history reader shares (pure UMD module; the page loads the same file)
-const GoalLoop = require('../frontend/app/goalloop.js');
-const TurnKinds = require('../frontend/app/turnkinds.js');
+const GoalLoop = require('../shared/goalloop.js');
+const TurnKinds = require('../shared/turnkinds.js');
 
 function isCoordinatorRun(o) {
   return o.agentId === 'agent' && !o.internal && !o.floorless

@@ -46,7 +46,7 @@
   'use strict';
 
   // TYPED OUTCOMES: how the turn's run ended, read through the ONE resolver every surface shares (frontend/app/runoutcome.js)
-  const RunOutcome = (typeof require === 'function') ? require('../../frontend/app/runoutcome.js') : ((typeof globalThis !== 'undefined' && globalThis.RunOutcome) || null);
+  const RunOutcome = (typeof require === 'function') ? require('../../shared/runoutcome.js') : ((typeof globalThis !== 'undefined' && globalThis.RunOutcome) || null);
   // why a run stopped, in the one sentence every surface shares (the token-ceiling stops: endNote); absent outside node
   const StopReason = (typeof require === 'function') ? require('../stop-reason.js') : null;
   const JSONRPC = '2.0';

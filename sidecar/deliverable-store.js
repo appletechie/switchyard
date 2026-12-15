@@ -43,6 +43,11 @@ function rowOf(v, now) {
     agentId: text(v.agentId, 40), runId: text(v.runId, 80), title: text(v.title, 200),
     source: text(v.source || 'workshop', SOURCE_MAX), status: STATUS.has(v.status) ? v.status : 'failed',
     kind: text(v.kind || 'files', 20), summary: text(v.summary, 1000), files: filesOf(v.files),
+    // Keep is a decision. Preserve where the files actually went separately,
+    // including through journal replay. Old kept rows have unknown placement.
+    ...(v.status === 'kept' && v.placement === 'branch' ? {
+      placement: 'branch', branch: text(v.branch, 100), commit: text(v.commit, 64)
+    } : v.status === 'kept' && v.placement === 'saved' ? { placement: 'saved' } : {}),
     createdAt: Number(v.createdAt) || Number(now) || 0, updatedAt: Number(now) || Number(v.updatedAt) || 0
   };
 }

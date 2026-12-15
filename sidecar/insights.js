@@ -17,7 +17,7 @@
    UMD: window.SK.insights in the browser, module.exports under node — unit-testable. */
 'use strict';
 (function (root, factory) {
-  const api = factory((typeof require === 'function') ? require('../frontend/app/runoutcome.js') : (root.RunOutcome || null));
+  const api = factory((typeof require === 'function') ? require('../shared/runoutcome.js') : (root.RunOutcome || null));
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else { (root.SK = root.SK || {}).insights = api; }
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (RunOutcome) {

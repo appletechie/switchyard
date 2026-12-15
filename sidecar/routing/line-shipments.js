@@ -5,7 +5,7 @@
 'use strict';
 const { note: failNote } = require('../failopen.js');
 // TYPED OUTCOMES: a shipped job's every step SUCCEEDED, by its run row's outcome (a provider-cut 'done' never ships)
-const RunOutcome = require('../../frontend/app/runoutcome.js');
+const RunOutcome = require('../../shared/runoutcome.js');
 const id = v => typeof v === 'string' && v.trim().length > 0 && v.length <= 256 && !/[\x00-\x1f\x7f]/.test(v) ? v : null;
 // Match the floor identity grammar persisted by runstore, the receipt's proof authority.
 const propId = v => typeof v === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(v);

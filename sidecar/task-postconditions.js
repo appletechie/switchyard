@@ -6,7 +6,7 @@
  * until a future typed adapter can prove their domain-specific predicates.
  */
 'use strict';
-const RunOutcome = require('../frontend/app/runoutcome.js');
+const RunOutcome = require('../shared/runoutcome.js');
 
 const MAX_REQUIREMENTS = 20;
 const MAX_PATH = 260;

@@ -89,7 +89,7 @@ function inputFor(messages) {
 function decoder(format, onEvent) {
   let answer = '', terminal = format === 'text', failure = '', tokenCount = 0;
   const active = new Map();
-  let serial = 0;
+  let serial = 0, reportedModel = '';
   function delta(text) {
     if (typeof text !== 'string' || !text) return;
     if (answer.length + text.length > MAX_REPLY) throw new Error('Harness reply is too large.');
@@ -128,6 +128,11 @@ function decoder(format, onEvent) {
     try { e = JSON.parse(raw); } catch { return; }
     if (!e || typeof e !== 'object') return;
     const t = e.type;
+    const reported = format === 'claude-code' ? e.message?.model || (t === 'system' && e.model)
+      : format === 'codex' ? e.turn?.model
+      : format === 'antigravity' ? e.result?.model
+      : e.message?.role === 'assistant' && e.message?.model;
+    if (Models.validId(reported)) reportedModel = reported;
     if (format === 'codex') {
       const i = e.item || {};
       if (t === 'item.completed' && i.type === 'agent_message') final(i.text);
@@ -190,15 +195,15 @@ function decoder(format, onEvent) {
   return { line, delta, finish() {
     if (failure) throw new Error(String(failure).slice(0, 360));
     if (!terminal || !answer.trim()) throw new Error('Local harness exited without a complete reply. Check its sign-in and CLI version.');
-    return { text: answer, tokens: tokenCount };
+    return { text: answer, tokens: tokenCount, reportedModel };
   }};
 }
 
-function execute(spec, { cwd, input, signal, onEvent, timeoutMs = 20 * 60 * 1000 }) {
+function execute(spec, { cwd, input, signal, onEvent, env: baseEnv, timeoutMs = 20 * 60 * 1000 }) {
   return new Promise((resolve, reject) => {
     if (!spec.file) return reject(new Error(spec.label + ' is unavailable on this computer.'));
     if (signal?.aborted) return reject(new Error('Cancelled'));
-    const env = stationChildEnv();
+    const env = stationChildEnv(baseEnv);
     env.PWD = cwd;
     delete env.CLAUDECODE;
     delete env.CLAUDE_CODE_ENTRYPOINT;

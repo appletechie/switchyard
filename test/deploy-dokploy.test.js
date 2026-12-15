@@ -72,6 +72,12 @@ test('Dokploy provisioning confirms the Git source and stable encryption key bef
   assert.equal(calls.filter(c => c === 'compose.create').length, 1);
   assert.equal(calls.filter(c => c === 'project.create').length, 1);
   await assert.rejects(deploy(api, settings()), /different encryption key/);
+  const env = service.env;
+  service.env += '\nSWITCHYARD_WORKER_MODE=only\nSWITCHYARD_RUNTIME_MODE=external-only';
+  await assert.rejects(deploy(api, config), /other settings/);
+  assert.equal(calls.filter(c => c === 'compose.saveEnvironment').length, 2);
+  assert.match(service.env, /external-only/);
+  service.env = env;
   service.customGitUrl = 'https://example.org/another-app.git';
   await assert.rejects(deploy(api, config), /Refusing/);
   assert.equal(calls.filter(c => c === 'compose.deploy').length, 2);
@@ -80,13 +86,15 @@ test('Dokploy provisioning confirms the Git source and stable encryption key bef
 test('rendered Compose keeps the gateway private, caps the app and preserves home', t => {
   const { spawnSync } = require('node:child_process');
   const cwd = require('node:path').resolve(__dirname, '..');
-  const run = args => spawnSync(args[0], args.slice(1), { cwd, encoding: 'utf8', env: { ...process.env, ...settings() } });
+  const run = args => spawnSync(args[0], args.slice(1), { cwd, encoding: 'utf8', env: { ...process.env, ...settings(),
+    SWITCHYARD_RUNTIME_MODE:'', SWITCHYARD_WORKER_MODE:'', SWITCHYARD_WORKER_POLICY:'',
+    SWITCHYARD_WORKER_OPENAI_KEY:'', SWITCHYARD_WORKER_ANTHROPIC_KEY:'' } });
   const cli = [['docker', 'compose'], ['docker-compose']].find(args => run([...args, 'version']).status === 0);
   if (!cli) return t.skip('Docker Compose is unavailable');
   const result = run([...cli, '-f', 'compose.yaml', 'config', '--format', 'json']);
   assert.equal(result.status, 0, result.stderr);
-  const { services: { switchyard: app, gateway } } = JSON.parse(result.stdout);
-  for (const service of [app, gateway]) {
+  const { services: { switchyard: app, gateway, 'runtime-worker': worker } } = JSON.parse(result.stdout);
+  for (const service of [app, gateway, worker]) {
     assert.equal(service.read_only, true);
     assert.deepEqual(service.cap_drop, ['ALL']);
     assert.ok(service.security_opt.includes('no-new-privileges:true'));
@@ -98,7 +106,22 @@ test('rendered Compose keeps the gateway private, caps the app and preserves hom
   assert.equal(Number(app.pids_limit), 256);
   assert.deepEqual(app.tmpfs, ['/tmp:size=256m,mode=1777,nosuid,nodev']);
   assert.deepEqual(app.volumes.map(v => [v.type, v.source, v.target, !!v.read_only]),
-    [['volume', 'home', '/home/node', false]]);
+    [['volume', 'home', '/home/node', false], ['volume', 'runtime-ipc', '/run/switchyard-runtime', true]]);
+  assert.equal(app.environment.SWITCHYARD_RUNTIME_MODE, 'mixed');
+  assert.equal(app.environment.SWITCHYARD_WORKER_MODE, 'off');
+  assert.equal(app.environment.SWITCHYARD_WORKER_POLICY, '[]');
+  assert.equal(app.environment.SWITCHYARD_WORKER_OPENAI_KEY, '');
+  assert.equal(app.environment.SWITCHYARD_WORKER_ANTHROPIC_KEY, '');
+  assert.ok(!app.depends_on?.['runtime-worker']);
+  assert.equal(worker.network_mode, 'none');
+  assert.equal(worker.user, '1000:1000');
+  assert.equal(worker.ports?.length || 0, 0);
+  assert.deepEqual(worker.environment || {}, {});
+  assert.deepEqual(worker.volumes.map(v => [v.type, v.source, v.target]),
+    [['volume','runtime-ipc','/run/switchyard-runtime']]);
+  assert.equal(Number(worker.cpus), 1);
+  assert.equal(Number(worker.mem_limit), 768 * 1024 ** 2);
+  assert.equal(Number(worker.pids_limit), 80);
   assert.deepEqual(app.ports.map(p => [p.host_ip, Number(p.published), p.target]),
     [['100.100.1.2', 8787, 8080]]);
   assert.equal(gateway.network_mode, 'service:switchyard');

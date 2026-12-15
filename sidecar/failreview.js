@@ -17,7 +17,7 @@
 'use strict';
 (function (root, factory) {
   const api = factory(typeof require === 'function' ? require('../frontend/app/memtruth.js') : root.MemTruth,
-    typeof require === 'function' ? require('../frontend/app/runoutcome.js') : root.RunOutcome);
+    typeof require === 'function' ? require('../shared/runoutcome.js') : root.RunOutcome);
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else { (root.SK = root.SK || {}).failreview = api; }
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (MemTruth, RunOutcome) {

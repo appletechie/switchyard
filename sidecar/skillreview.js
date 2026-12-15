@@ -13,7 +13,7 @@
   'use strict';
 
   const learning = typeof require === 'function' ? require('./learningevidence.js') : null;
-  const RunOutcome = typeof require === 'function' ? require('../frontend/app/runoutcome.js') : (typeof globalThis !== 'undefined' ? globalThis.RunOutcome : null);
+  const RunOutcome = typeof require === 'function' ? require('../shared/runoutcome.js') : (typeof globalThis !== 'undefined' ? globalThis.RunOutcome : null);
   // reviewCause's two borrowed rules: the verdicts that teach (the rating path arms only these) and W1.4's correction cue
   const VERDICTS = typeof require === 'function' ? require('./verdictreview.js').VERDICTS_THAT_TEACH : new Set(['ok', 'miss']);
   const cueIn = typeof require === 'function' ? require('./learning-cooldown.js').cueIn : function () { return false; };

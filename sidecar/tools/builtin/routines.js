@@ -12,7 +12,7 @@
   'use strict';
 
   // the run-outcome resolver (frontend/app/runoutcome.js): a job's last run reads as its outcome, never the loop's bare 'done'
-  const RunOutcome = (typeof require === 'function') ? require('../../../frontend/app/runoutcome.js') : (typeof globalThis !== 'undefined' ? globalThis.RunOutcome : null);
+  const RunOutcome = (typeof require === 'function') ? require('../../../shared/runoutcome.js') : (typeof globalThis !== 'undefined' ? globalThis.RunOutcome : null);
   const Scheduler = (typeof require === 'function') ? require('../../scheduler-state.js') : null;
   // DORMANT FOLLOW-UP CONTROLS (cost audit W1.3): a station with no routine holds routine.manage off the wire; a result
   // that shows a real routine reveals it (capability/followups.js, loop.js revealTools)

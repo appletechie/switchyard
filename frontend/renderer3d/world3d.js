@@ -26,6 +26,7 @@ import { backdropState, createSkySurface } from './backdrop-3d.js';
 import { createTerrain3D, normalizeTerrainTheme } from './terrain-3d.js';
 import { createGLBRegistry } from './glb-loader.js';
 import { createViewportControls } from './viewport-controls.js';
+import { createFoundry, operatorForLane } from './foundry-3d.js';
 import { createOverlays3D } from './overlays-3d.js';
 
 const DIR_TO_YAW = {
@@ -186,6 +187,54 @@ function createWorldRenderer3D() {
   let matLib = null;
   let spaceBackdrop = null;
   let stationMesh = null;
+  let foundry = null;
+  let operations = null;
+  let cosmetics = [];
+  let foundryKey = '';
+
+  function syncFoundry() {
+    if (!currentGeo) return;
+    const b = currentBounds;
+    const key = [b.minX, b.minZ, b.maxX, b.maxZ, ...cosmetics].join('|');
+    if (foundryKey !== key) {
+      if (foundry) {
+        scene.remove(foundry.group);
+        foundry.dispose();
+      }
+      foundry = createFoundry(THREE, currentBounds, cosmetics);
+      scene.add(foundry.group);
+      foundryKey = key;
+    }
+    foundry.group.visible = !buildMode;
+    foundry.yard.visible = backdrop.id === 'foundry';
+    foundry.update(operations, performance.now(), reducedMotion);
+  }
+
+  function receiveOperations(detail) {
+    if (!Array.isArray(detail?.agents)) return;
+    operations = detail;
+    cosmetics = Array.isArray(detail.cosmetics) ? [...detail.cosmetics].sort() : [];
+    syncFoundry();
+    // Refresh the DOM immediately, even if the desktop is throttling WebGL.
+    if (lastSnapshot && camera) updateOverlays(lastSnapshot);
+  }
+
+  // The app owns navigation. Unbound agents and older shells keep their
+  // established dossier behaviour, and no inspection can start a job.
+  function inspectionEnabled() {
+    return operations && !buildMode && (!window.SwitchyardHQ || document.body.classList.contains('hq-on'));
+  }
+
+  function inspect(agentId, lane) {
+    if (!inspectionEnabled()) return false;
+    // An assignment can change between pointer down and up. Re-read it.
+    const a = lane ? operatorForLane(operations, lane) : operations.agents.find(x => x.id === agentId);
+    if (!a && !lane) return false;
+    document.dispatchEvent(new CustomEvent('sy:inspect', {
+      detail: { agentId: a?.id || null, lane: lane || a?.lane || null },
+    }));
+    return true;
+  }
   let orchestration = null;
   let buildOverlay = null;
   let overlays = null;
@@ -240,7 +289,7 @@ function createWorldRenderer3D() {
   // Terrain state (Phase 3 plug-in)
   let terrainActive = false;
   let terrainTheme = null;
-  let backdrop = backdropState('void');
+  let backdrop = backdropState('foundry');
   let skySurface = null;
   let lastBackdropId = null;
   let terrainAppliedKey = '';
@@ -345,7 +394,7 @@ function createWorldRenderer3D() {
   function setCameraPreset(name, opts = {}) {
     const p = String(name || 'diorama').toLowerCase().trim();
     const snap = !!opts.instant;
-    const b = currentBounds;
+    const b = !buildMode && foundry ? foundry.bounds : currentBounds;
 
     followId = null;
     autoFit = true;
@@ -713,6 +762,7 @@ function createWorldRenderer3D() {
   }
 
   function syncTerrainState() {
+    if (foundry) foundry.yard.visible = backdrop.id === 'foundry';
     spaceBackdrop?.setOrbitVisible(!terrainActive);
     if (!terrain3d) return;
     if (terrainActive) {
@@ -821,7 +871,8 @@ function createWorldRenderer3D() {
       currentBounds = stationMesh.bounds;
     }
 
-    fitLightsToBounds(currentBounds);
+    syncFoundry();
+    fitLightsToBounds(foundry.bounds);
     syncTerrainState();
 
     // Spawn practical wall-sconce point lights (capped at 10 for crisp WebGL2 shader perf)
@@ -1042,13 +1093,14 @@ function createWorldRenderer3D() {
       if (!b || !b.id) continue;
       seen.add(b.id);
 
-      const appearanceKey = `${b.skin || ''}|${b.color || ''}|${b.isHero ? 1 : 0}|${b.role || ''}`;
+      const uniform = cosmetics.includes('uniform');
+      const appearanceKey = `${uniform}|${b.skin || ''}|${b.color || ''}|${b.isHero ? 1 : 0}|${b.role || ''}`;
       let entry = bodyMap.get(b.id);
       if (!entry || entry.appearanceKey !== appearanceKey) {
         if (entry) removeBodyEntry(b.id);
         const appearance = {
           color: b.color || (b.isHero ? '#4ecedd' : '#f2b354'),
-          skin: b.skin || 'blank',
+          skin: b.skin || 'blank', uniform,
           isHero: !!b.isHero,
           role: b.role || '',
         };
@@ -1147,7 +1199,7 @@ function createWorldRenderer3D() {
 
       const isHovered = !!(hoverAgent && (hoverAgent.id === b.id || hoverAgent === b));
       if (typeof entry.obj.setHighlight === 'function') {
-        entry.obj.setHighlight(isHovered);
+        entry.obj.setHighlight(isHovered || operations?.selectedId === b.id);
       }
     }
 
@@ -1176,7 +1228,8 @@ function createWorldRenderer3D() {
       const sky = typeof SpaceBG !== 'undefined' ? SpaceBG : null;
       const panX = Math.round((currentBounds.centerX - camTarget.x) * 24);
       const panY = Math.round((currentBounds.centerZ - camTarget.z) * 24);
-      spaceBackdrop.group.visible = !skySurface.draw(sky, backdrop.sky, viewW, viewH, performance.now(), panX, panY, reducedMotion);
+      const skyDrawn = skySurface.draw(sky, backdrop.sky, viewW, viewH, performance.now(), panX, panY, reducedMotion);
+      spaceBackdrop.group.visible = !skyDrawn && backdrop.id !== 'foundry';
     }
     updateStationDepth(camera);
     const useBloom = bloomEnabled && !liteMode && composer && composerOk;
@@ -1335,7 +1388,11 @@ function createWorldRenderer3D() {
       scene.add(buildOverlay.group);
     }
 
-    overlays = createOverlays3D(hostEl);
+    overlays = createOverlays3D(hostEl, inspect);
+    const onOperations = ev => receiveOperations(ev.detail);
+    document.addEventListener('sy:operations', onOperations);
+    boundCleanups.push(() => document.removeEventListener('sy:operations', onOperations));
+    receiveOperations(window.SwitchyardHQ?.current?.());
     buildViewportBar(hostEl);
 
     // Context loss & restore recovery
@@ -1501,15 +1558,21 @@ function createWorldRenderer3D() {
 
     // 6. Update 3D orchestration layer (conveyors, crates, summon links, handoffs, sendTo arcs, flashes)
     if (orchestration && typeof orchestration.update === 'function') {
-      orchestration.update(snapshot, dt, nowMs);
+      orchestration.update(snapshot, dt, nowMs, reducedMotion);
     }
 
+    foundry?.update(operations, nowMs, reducedMotion);
     // 7. Render frame + projected DOM telemetry overlays
     renderFrameNow();
-    if (overlays && typeof overlays.update === 'function') {
-      const tilePixels = viewH / (2 * camSph.radius * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
-      overlays.update(snapshot, projectWorldToScreen, viewW, viewH, crewNames, tilePixels);
-    }
+    updateOverlays(snapshot);
+  }
+
+  function updateOverlays(snapshot) {
+    if (!overlays) return;
+    const tilePixels = viewH / (2 * camSph.radius * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
+    const hq = inspectionEnabled();
+    overlays.update(snapshot, projectWorldToScreen, viewW, viewH, crewNames, tilePixels,
+      hq ? foundry?.bays : null, hq ? operations : null);
   }
 
   // Use the builder's measured library and workflow panel bounds. Shift
@@ -1536,6 +1599,7 @@ function createWorldRenderer3D() {
   function setBuildMode(on, buildState, buildHostEl) {
     if (!mounted || disposed) return;
     const nextOn = !!on;
+    if (foundry) foundry.group.visible = !nextOn;
     const nowMs = performance.now();
     const dt = clamp((nowMs - lastStepMs) * 0.001, 0.001, 0.08);
     lastStepMs = nowMs;
@@ -1717,6 +1781,11 @@ function createWorldRenderer3D() {
       }
     }
 
+    // The apron lies outside the editable floor. Crew and desks always win.
+    const bay = inspectionEnabled() && foundry?.pick(_raycaster.ray);
+    if (bay) return { x: bay.x * T, y: bay.z * T, tx: Math.floor(bay.x), ty: Math.floor(bay.z),
+      wx: bay.x, wz: bay.z, lane: bay.id, agentId: bay.agent?.id };
+
     // 3. Station floorPickMesh -> exact tile intersection
     if (stationMesh && stationMesh.floorPickMesh) {
       const fHits = _raycaster.intersectObject(stationMesh.floorPickMesh, true);
@@ -1886,6 +1955,8 @@ function createWorldRenderer3D() {
       meshCount: countMeshes(),
       propCount: propMap.size,
       bodyCount: bodyMap.size,
+      handoffs: orchestration?.stats(),
+      stations: foundry?.bays.map(b => ({ id: b.id, status: b.status, x: b.x, z: b.z })) || [],
       cutaway: cutawayMode,
       cameraPreset, followId, crewNames, radius: camSph.radius,
       bloom: bloomEnabled && !liteMode && composerOk,
@@ -1935,6 +2006,8 @@ function createWorldRenderer3D() {
     for (const id of Array.from(bodyMap.keys())) removeBodyEntry(id);
 
     if (stationMesh && typeof stationMesh.dispose === 'function') stationMesh.dispose();
+    foundry?.dispose();
+    foundry = null;
     skySurface?.dispose();
     skySurface = null;
     if (spaceBackdrop && typeof spaceBackdrop.dispose === 'function') spaceBackdrop.dispose();
@@ -1974,6 +2047,7 @@ function createWorldRenderer3D() {
     render,
     setBuildMode,
     buildZoom: () => buildFitRadius / goalSph.radius,
+    inspect,
     screenToWorldPx,
     screenToWorldTile,
     worldPxToScreen,

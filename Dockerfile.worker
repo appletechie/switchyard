@@ -1,0 +1,28 @@
+# Use the same pinned CLI lockfile as the controller. Copy only the two
+# executables, Node, their dynamic libraries and the bounded protocol.
+ARG BASE=docker.io/library/node:22-bookworm-slim
+FROM ${BASE} AS build
+USER root
+WORKDIR /opt/harnesses
+COPY deploy/harnesses/package*.json ./
+RUN set -eu; \
+    if ! test -x node_modules/.bin/claude; then npm ci --omit=dev --no-audit --no-fund; fi; \
+    mkdir -p /image/opt /image/run/switchyard-runtime /image/tmp; \
+    chown 1000:1000 /image/run/switchyard-runtime; chmod 700 /image/run/switchyard-runtime; \
+    cp -L node_modules/@anthropic-ai/claude-code/bin/claude.exe /image/opt/claude; \
+    cp -L node_modules/@openai/codex-linux-*/vendor/*/bin/codex /image/opt/codex; \
+    cp /usr/local/bin/node /image/opt/node; \
+    for lib in $(ldd /image/opt/node /image/opt/claude | awk '/=>/ {print $3}' | sort -u); do \
+      cp -L --parents "$lib" /image; \
+    done; \
+    cp -L --parents /lib/*/ld-linux-*.so* /image; \
+    if test -d /lib64; then cp -L --parents /lib64/ld-linux-*.so* /image; fi; \
+    echo 'worker:x:1000:1000:worker:/tmp:/nonexistent' > /image/passwd
+
+FROM scratch
+COPY --from=build /image/ /
+COPY --from=build /image/passwd /etc/passwd
+COPY sidecar/runtime-container.js sidecar/runtime-transport.js sidecar/external-harness.js sidecar/harness-models.js sidecar/child-env.js sidecar/failopen.js sidecar/context.js /opt/
+USER 1000:1000
+WORKDIR /opt
+ENTRYPOINT ["/opt/node","/opt/runtime-container.js"]

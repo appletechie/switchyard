@@ -23,7 +23,7 @@
                     `text` the raw body when it was not JSON. */
 'use strict';
 
-const RunOutcome = require('../../frontend/app/runoutcome.js');   // TYPED OUTCOMES: how a run ended, as the station stamped it (pure)
+const RunOutcome = require('../../shared/runoutcome.js');   // TYPED OUTCOMES: how a run ended, as the station stamped it (pure)
 
 const LATEST_PROTOCOL = '2025-06-18';                 // our newest known MCP revision (client's echoed version wins)
 const SERVER_INFO = { name: 'switchyard-harness', version: '0.5.2' };

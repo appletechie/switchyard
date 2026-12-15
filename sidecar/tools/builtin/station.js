@@ -19,7 +19,7 @@
   // under node, session.peek scrubs the other session's turns through prompt-scrub (see peekTool)
   const node = typeof module !== 'undefined' && module.exports && typeof require === 'function';
   // TYPED OUTCOMES: a test job's steps and a bay's last run are reported by their run's outcome (frontend/app/runoutcome.js)
-  const api = factory(node ? require('../../prompt-scrub.js').scrubStored : null, node ? require('../../../frontend/app/runoutcome.js') : (root.RunOutcome || null));
+  const api = factory(node ? require('../../prompt-scrub.js').scrubStored : null, node ? require('../../../shared/runoutcome.js') : (root.RunOutcome || null));
   if (node) module.exports = api;
   else { root.SK = root.SK || {}; root.SK.tools = root.SK.tools || {}; (root.SK.tools.builtin = root.SK.tools.builtin || {}).station = api; }
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (scrubStored, RunOutcome) {

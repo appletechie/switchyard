@@ -230,7 +230,7 @@
      cut ends 'done' + finishReason 'length' and is PARTIAL work — the lead must never build on it as a finished hand-off, and the
      dispatch's "N done" never counts it. The row names that outcome (outcome / finishReason) only when it is not a success, so a
      clean worker's row is unchanged. */
-  const RunOutcome = (typeof require === 'function') ? require('../../../frontend/app/runoutcome.js') : (typeof globalThis !== 'undefined' ? globalThis.RunOutcome : null);
+  const RunOutcome = (typeof require === 'function') ? require('../../../shared/runoutcome.js') : (typeof globalThis !== 'undefined' ? globalThis.RunOutcome : null);
   function workerOutcome(res) { return RunOutcome.resolve({ reason: res && res.reason, finishReason: res && res.finishReason }); }
   function workerOk(row) { return !!row && (row.outcome ? row.outcome === 'succeeded' : workerOutcome(row).ok); }
   function markWorkerOutcome(row, res) {

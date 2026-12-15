@@ -28,7 +28,7 @@
   // under node, a recipe run's title is scrubbed through prompt-scrub before fold() clips it into a label (see fold)
   const node = typeof module !== 'undefined' && module.exports && typeof require === 'function';
   // TYPED OUTCOMES: a row's decided outcome is the one it records (frontend/app/runoutcome.js), never its bare reason
-  const api = factory(node ? require('./prompt-scrub.js').scrubStored : null, node ? require('../frontend/app/runoutcome.js') : (root.RunOutcome || null));
+  const api = factory(node ? require('./prompt-scrub.js').scrubStored : null, node ? require('../shared/runoutcome.js') : (root.RunOutcome || null));
   if (node) module.exports = api;
   else { (root.SK = root.SK || {}).outcomes = api; }
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (scrubStored, RunOutcome) {
