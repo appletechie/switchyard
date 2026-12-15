@@ -75,6 +75,7 @@ html body.vx #hq-strip>*{white-space:nowrap;flex-shrink:0;display:flex;align-ite
 html body.vx #hq-strip button:hover{background:#ffffff0c}
 html body.vx #hq-strip strong{color:#f4f6f7;font:600 15px var(--sy-code)}
 html body.vx #hq-strip .hq-pause{margin-left:auto;color:var(--sy-blue)}
+html body.vx #hq-strip [data-hq=resume]{order:-1;background:#431f1b;color:#ffc3b4}
 html body.vx #hq-strip .hq-attention svg{color:var(--sy-key)}
 html body.vx #screen-game>.hq:is(aside,#hq-log){display:flex;flex-direction:column;overflow:hidden;background:var(--sy-panel);border:1px solid var(--station-border,var(--sy-rule));border-radius:11px}
 #hq-team{grid-area:team}

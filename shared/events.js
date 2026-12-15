@@ -33,6 +33,8 @@
       // (Run Now) on a routine's unattended path. Until it validated, Run Now had to borrow 'schedule', so a
       // pressed run read as one the clock fired.
       agentId: str, runId: str, trigger: { enum: ['directive', 'schedule', 'event', 'loop', 'nightshift', 'manual'] }, model: str,
+      // team.dispatch stamps these on worker starts. Direct runs omit both.
+      parentRunId: str, delegatedBy: str,
       // ADDITIVE (optional, 2026-10-29, turn-identity lane, owner review requested): WHICH turn this run answers and the
       // durable transcript row holding its directive. turnId is minted by the surface that took the turn (desk page, phone
       // host, channel inbox) or by the station ('r' + runId) and echoed so that surface binds its pending row without

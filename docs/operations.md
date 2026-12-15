@@ -6,7 +6,7 @@
 
 **Activity** lists persisted runs and automation decisions. Open an event to examine the execution ID, reported usage, business result, evidence and failures. **Completed** includes processes that exited successfully with a blocked research result. **Issues** helps find those runs. A disconnected view can retain its last snapshot. Check the connection indicator and refresh before acting on it.
 
-Use **View limits** to distinguish a daily Night Shift allowance from the rolling token window, active jobs, approvals and scheduler health. A hold with no release time needs attention or another check. **Stop** opens a confirmation before interrupting supported work and pausing unattended activity. Check a CLI's workspace for any changes already made.
+Use **View limits** to distinguish a daily Night Shift allowance from the rolling token window, active jobs, approvals and scheduler health. A hold with no release time needs attention or another check. **Stop** opens a confirmation before interrupting supported work and blocking new agent launches. Check a CLI's workspace for any changes already made. The stop persists across restarts. The native desktop also requests a stop when draining the sidecar. Select **Emergency stop · Resume** to review and resume work. Enabled routines that have come due may run immediately.
 
 ## Staff and verify a mission
 

@@ -1200,7 +1200,16 @@
           // under — the page's delivery uses it to append the run to the session and to stay idempotent.
           const workerRunId = o2.runId || newId();
           let result;
-          const receipt = watchRefusal(o2.emit || childEmit, workerRunId);   // #177: the host's own reason if it refuses this run
+          // Stamp only this dispatched worker's start. The parent owns these ids.
+          // The same sink serves foreground, background and repair runs.
+          const workerSink = o2.emit || childEmit;
+          const emitWorker = (name, payload) => {
+            if (name === 'agent.run.start' && payload && payload.agentId === job.agentId && payload.runId && ctx && ctx.runId && ctx.agentId) {
+              payload = { ...payload, parentRunId: ctx.runId, delegatedBy: ctx.agentId };
+            }
+            workerSink(name, payload);
+          };
+          const receipt = watchRefusal(emitWorker, workerRunId);   // #177: the host's own reason if it refuses this run
           const finish = async (row, deliver) => {
             // every row says what happened (workerVerdict); a row with host-written text (a throw, a refusal, a failed schema) gives its why
             if (!stamped(row)) stampVerdict(row, result, receipt, row.result);
@@ -1336,7 +1345,7 @@
                 model: wire.model, ...workerPrompt((job.ident && job.ident.system) || ''),
                 messages: [{ role: 'user', content: contractedPrompt }, { role: 'assistant', content: firstText },
                   { role: 'user', content: '[STRUCTURED RESULT REPAIR] The prior result failed host validation:\n- ' + errors.slice(0, 20).join('\n- ') + '\nReturn ONLY strict JSON matching: ' + JSON.stringify(job.resultSchema) }],
-                agentId: job.agentId, isTask: true, emit: o2.emit || childEmit,
+                agentId: job.agentId, isTask: true, emit: emitWorker,
                 signal: ac ? ac.signal : parentSignal, runId: repairRunId, trigger: 'directive', surface: 'autonomous',
                 parentRunId: ctx && ctx.runId, delegatedBy: (ctx && ctx.agentId) || '', streamId: job.streamId || undefined,
                 sessionTitle: job.streamId ? (job.sessionTitle || job.session || '') : undefined,

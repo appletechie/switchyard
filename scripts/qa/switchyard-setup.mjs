@@ -33,7 +33,7 @@ try {
   }
   async function click(selector) {
     const el = 'document.querySelector(' + JSON.stringify(selector) + ')';
-    await until(el + '?.getClientRects().length');
+    await until(el + '?.getClientRects().length && !' + el + '.disabled');
     await js(el + '.click()');
   }
   const errors = new Set();
@@ -88,6 +88,13 @@ try {
   await action('limits');
   await until("document.querySelector('#hq-modal[open]')?.innerText.includes('Rolling weighted tokens')");
   await action('close');
+  await action('stop');
+  await action('halt');
+  await until("document.querySelector('#hq-modal[open]')?.innerText.includes('Stop requested')");
+  await action('close');
+  await action('resume');
+  await action('confirmResume');
+  await until("!document.querySelector('#hq-modal[open]') && !document.querySelector('[data-hq=resume]')");
   await navigate('Missions');
   await action('draft');
   await until("Array.from(document.querySelectorAll('dialog[open]')).some(d=>d.innerText.includes('Isolated workers are off'))");
