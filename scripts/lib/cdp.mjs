@@ -10,6 +10,7 @@
 // Zero dependencies: Node 22 has global fetch + global WebSocket.
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync, existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -28,16 +29,17 @@ export function findChrome() {
   throw new Error('No Chrome/Chromium binary found. Set SWITCHYARD_CHROME.');
 }
 
-// Launch a headless Chrome with the CDP endpoint open. Returns the child process.
-export function launchChrome({ cdpPort, win = '1440,900', profileDir, webgl = false }) {
+// Use a fresh profile for each launch. Chrome binds its own port and publishes
+// it in that profile, so another process cannot claim a pre-allocated port.
+export function launchChrome({ win = '1440,900', profileDir, webgl = false }) {
   const chrome = findChrome();
   const proc = spawn(chrome, [
     '--headless=new', webgl ? '--enable-unsafe-swiftshader' : '--disable-gpu', '--no-first-run', '--no-default-browser-check',
-    '--hide-scrollbars', '--mute-audio', `--remote-debugging-port=${cdpPort}`,
+    '--hide-scrollbars', '--mute-audio', '--remote-debugging-port=0',
     `--window-size=${win}`, `--user-data-dir=${profileDir}`,
     'about:blank',
-  ], { stdio: 'ignore' });
-  return { proc, chrome };
+  ], { stdio: ['ignore', 'ignore', 'pipe'] });
+  return { proc, chrome, ready: connectCDP(proc, profileDir) };
 }
 
 // ---- minimal CDP client over the page target's websocket ----
@@ -70,21 +72,65 @@ export class CDP {
   on(method, fn) { if (!this.handlers.has(method)) this.handlers.set(method, []); this.handlers.get(method).push(fn); }
 }
 
-export async function connectCDP(port) {
-  for (let i = 0; i < 40; i++) {
-    try {
-      const r = await fetch(`http://127.0.0.1:${port}/json/list`);
-      const targets = await r.json();
-      const page = targets.find((t) => t.type === 'page');
-      if (page?.webSocketDebuggerUrl) {
-        const ws = new WebSocket(page.webSocketDebuggerUrl);
-        await new Promise((res, rej) => { ws.addEventListener('open', res, { once: true }); ws.addEventListener('error', rej, { once: true }); });
-        return new CDP(ws);
-      }
-    } catch {}
-    await sleep(250);
+async function openPage(url, signal) {
+  signal.throwIfAborted();
+  const ws = new WebSocket(url);
+  const { promise, resolve, reject } = Promise.withResolvers();
+  const abort = () => reject(signal.reason);
+  signal.addEventListener('abort', abort, { once: true });
+  ws.onopen = resolve;
+  ws.onerror = e => reject(e.error || new Error('CDP WebSocket handshake failed'));
+  ws.onclose = () => reject(new Error('CDP WebSocket closed during handshake'));
+  try {
+    await promise;
+    return new CDP(ws);
+  } catch (error) {
+    ws.close();
+    throw error;
+  } finally {
+    signal.removeEventListener('abort', abort);
+    ws.onopen = ws.onerror = ws.onclose = null;
   }
-  throw new Error('Could not connect to CDP on ' + port);
+}
+
+export async function connectCDP(proc, profileDir, timeoutMs = 30000) {
+  const startup = new AbortController();
+  const { signal } = startup;
+  const timer = setTimeout(() => startup.abort(new Error(`timed out after ${timeoutMs}ms`)), timeoutMs);
+  const failed = error => startup.abort(error);
+  const closed = (code, sig) => failed(new Error('Chrome exited with ' + (sig || 'code ' + code)));
+  let stderr = '', lastError = 'waiting for DevToolsActivePort';
+  const collect = chunk => { stderr = (stderr + chunk).slice(-4096); };
+  proc.stderr.on('data', collect);
+  proc.once('error', failed);
+  proc.once('close', closed);
+  try {
+    while (!signal.aborted) {
+      try {
+        const file = await readFile(join(profileDir, 'DevToolsActivePort'), { encoding: 'utf8', signal });
+        const port = Number(/^(\d+)\r?\n/.exec(file)?.[1]);
+        if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Incomplete DevToolsActivePort');
+        lastError = 'waiting for the CDP target list on port ' + port;
+        const response = await fetch(`http://127.0.0.1:${port}/json/list`, { signal });
+        if (!response.ok) throw new Error('CDP target list HTTP ' + response.status);
+        const page = (await response.json()).find(t => t.type === 'page' && t.webSocketDebuggerUrl);
+        if (page) {
+          lastError = 'waiting for the CDP WebSocket handshake';
+          return await openPage(page.webSocketDebuggerUrl, signal);
+        }
+        lastError = 'no page target yet';
+      } catch (error) {
+        if (!signal.aborted && error.code !== 'ENOENT') lastError = error.cause?.message || error.message;
+      }
+      if (!signal.aborted) await sleep(100);
+    }
+  } finally {
+    clearTimeout(timer);
+    proc.off('error', failed);
+    proc.off('close', closed);
+    proc.stderr.off('data', collect);
+  }
+  throw new Error(`Could not connect to CDP: ${signal.reason.message}. Last probe: ${lastError}\n${stderr.trim()}`);
 }
 
 // Evaluate an expression in the page and return its value by-value (throws on page exception).
