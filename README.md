@@ -6,9 +6,9 @@ Switchyard is a local-first business operations game. Staff five departments, as
 
 [Get started](docs/getting-started.md) · [Connect a harness](docs/harnesses.md) · [Deploy on Dokploy](docs/dokploy.md) · [How it works](docs/architecture.md) · [Contribute](CONTRIBUTING.md)
 
-![Operations with the five workstations, team, live activity, shift limits and selected agent](.github/media/workspace.png)
+![Operations with a three-person team, active research, a blocked specialist and the activity timeline](.github/media/operations.png)
 
-*The screenshot shows a fresh workspace with a test harness. You can [try one locally](docs/harnesses.md#try-a-local-demo) without a model account.*
+*The screenshot uses simulated activity and a test harness. A [new workspace](.github/media/workspace.png) starts idle. You can [try one locally](docs/harnesses.md#try-a-local-demo) without a model account.*
 
 ## Take a shift
 
