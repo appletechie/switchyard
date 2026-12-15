@@ -5,8 +5,8 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
-import { launchChrome, connectCDP, evalJS, sleep, capture } from '../lib/cdp.mjs';
-import { SidecarFixture, allocatePort } from '../../test/helpers/sidecar-fixture.js';
+import { launchChrome, loadDocument, evalJS, sleep, capture } from '../lib/cdp.mjs';
+import { SidecarFixture } from '../../test/helpers/sidecar-fixture.js';
 
 const webgl = process.argv.includes('--3d');
 const dir = await mkdtemp(join(tmpdir(), 'switchyard-setup-'));
@@ -20,16 +20,17 @@ let chrome, cdp;
 try {
   await writeFile(registry, JSON.stringify([{ id: 'fixture', label: 'Fixture CLI', command: process.execPath, models: ['small', 'large'] }]));
   await host.start();
-  const cdpPort = await allocatePort();
-  chrome = launchChrome({ cdpPort, webgl, profileDir: join(dir, 'chrome') }).proc;
-  cdp = await connectCDP(cdpPort);
+  const browser = launchChrome({ webgl, profileDir: join(dir, 'chrome') });
+  chrome = browser.proc;
+  cdp = await browser.ready;
   const js = expr => evalJS(cdp, expr);
   async function until(expr) {
     for (let i = 0; i < 150; i++) {
       if (await js(expr)) return;
       await sleep(100);
     }
-    throw new Error('Timed out waiting for ' + expr + ' ' + JSON.stringify([...errors]) + ' ' + await js("document.querySelector('#hq-error')?.innerText"));
+    const status = await js("document.querySelector('dialog.mc-harness[open] [role=status]')?.innerText || document.querySelector('#hq-error')?.innerText");
+    throw new Error('Timed out waiting for ' + expr + ' ' + JSON.stringify([...errors]) + ' ' + (status || '') + ' ' + lastFetchFailure);
   }
   async function click(selector) {
     const el = 'document.querySelector(' + JSON.stringify(selector) + ')';
@@ -37,6 +38,10 @@ try {
     await js(el + '.click()');
   }
   const errors = new Set();
+  let lastFetchFailure = '';
+  cdp.on('Network.loadingFailed', ({ type, errorText }) => {
+    if (type === 'Fetch') lastFetchFailure = errorText;
+  });
   cdp.on('Network.responseReceived', ({ response }) => {
     if (response.status >= 400) errors.add(response.status + ' ' + new URL(response.url).pathname);
   });
@@ -44,8 +49,9 @@ try {
   await cdp.send('Runtime.enable');
   await cdp.send('Network.enable');
   await cdp.send('Page.enable');
-  await cdp.send('Page.navigate', { url: host.baseUrl + (webgl ? '/?renderer=3d' : '/?renderer=2d') });
-  await until("document.querySelector('#sp-harnesses')?.innerText.includes('Fixture CLI')");
+  await cdp.send('Page.setLifecycleEventsEnabled', { enabled: true });
+  await loadDocument(cdp, host.baseUrl + (webgl ? '/?renderer=3d' : '/?renderer=2d'));
+  await until("document.readyState === 'complete' && document.querySelector('#sp-harnesses')?.innerText.includes('Fixture CLI')");
   assert.equal(await js('document.title'), 'Switchyard');
   assert.equal(await js('document.activeElement.id'), 'sp-press');
   for (const [width,height] of [[390,844],[1440,900]]) {
@@ -145,7 +151,7 @@ try {
     if(width===390) await screen('mobile');
   }
   await js("window.__beforeResume = true");
-  await cdp.send('Page.reload', { ignoreCache:true });
+  await loadDocument(cdp);
   await until('!window.__beforeResume && ' + routed);
   await until("document.querySelector('#hq-connection')?.dataset.live==='true'");
   await navigate('Finance');
@@ -155,7 +161,7 @@ try {
   console.log('Switchyard setup, operations, team, paper trial and resume passed.');
 } finally {
   cdp?.ws.close();
-  if (chrome && chrome.exitCode === null && !chrome.signalCode) {
+  if (chrome?.pid && chrome.exitCode === null && !chrome.signalCode) {
     const closed = once(chrome,'exit');
     chrome.kill();
     await closed;
