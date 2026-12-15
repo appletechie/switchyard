@@ -37,9 +37,9 @@
 'use strict';
 
 const { note: failNote, swallow } = require('./failopen.js');
-const TurnKinds = require('../frontend/app/turnkinds.js');
+const TurnKinds = require('../shared/turnkinds.js');
 const RoutineMedia = require('./routine-media.js');               // a chat-bound routine's delivery carries its files
-const RunOutcome = require('../frontend/app/runoutcome.js');      // a stopped fire is worded as a stop (typed-outcomes)
+const RunOutcome = require('../shared/runoutcome.js');      // a stopped fire is worded as a stop (typed-outcomes)
 const Publication = require('./channels/history-publication.js');
 
 function makeRoutineDelivery(deps) {

@@ -1,8 +1,8 @@
 {
   "name": "switchyard-harness",
-  "version": "0.15.5",
+  "version": "2.0.0-alpha.1",
   "private": true,
-  "description": "A local control center for running teams of AI agents across multiple harnesses.",
+  "description": "An interactive operations room for AI agents, business research and supervised experiments.",
   "license": "MIT",
   "author": "appletechie and contributors",
   "keywords": [

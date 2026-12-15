@@ -62,6 +62,8 @@ For a local smoke test use `127.0.0.1` and `127.0.0.1:8787` in the private runti
 
 ## Resource limits and upgrades
 
+The project contains three containers. The application and Caddy keep their original identities. An isolated worker has a separate 768 MiB, one CPU and 80 process limit, a private temporary filesystem, no external network and one socket volume. Routing is off until a deployment operator [sets a specific pilot policy](harnesses.md#pilot-an-isolated-scheduled-draft). A stopped worker leaves ordinary access available. Do not use the four-field bootstrap script to replace an extended environment.
+
 The [Compose file](../compose.yaml) makes the application filesystem read-only and keeps the named `home` volume writable. The controller and all its local harnesses share a budget of two CPUs, 2 GiB of RAM and 256 tasks. The 256 MiB temporary filesystem at `/tmp` uses part of the memory budget. These limits do not cap persistent disk usage or image builds. Monitor available storage and check memory usage during parallel runs, downloads and local voice processing.
 
 ### Rehearse an upgrade
@@ -71,7 +73,7 @@ The [Compose file](../compose.yaml) makes the application filesystem read-only a
 3. Check anonymous requests return 401, foreign origins return 403 and the operator can sign in. Verify the harness list, live events, a test workspace write and a controlled task using a test account. Check the container's effective CPU, memory and process limits. Rehearse returning to the previous revision on the staging port and verify the workspace survives.
 4. Deploy the reviewed revision to the existing production service on `main` during a brief maintenance window. Preserve both service names, the volume mapping, Caddy network namespace and UID, private address, password hash and connector key. Check sign-in, live events and workspace data again.
 
-If checks fail, revert the change in Git and redeploy the previous configuration on the same service and volume. Recreate both containers together if an in-place update fails or Caddy loses its upstream. [Compose down](https://docs.docker.com/reference/cli/docker/compose/down/) preserves named volumes by default. Keep volume removal options out of production operations. Restore a backup only if data recovery is required.
+If checks fail, revert the change in Git and redeploy the previous configuration on the same service and volume. Recreate Caddy and the controller together if an in-place update fails or Caddy loses its upstream. [Compose down](https://docs.docker.com/reference/cli/docker/compose/down/) preserves named volumes by default. Keep volume removal options out of production operations. Restore a backup only if data recovery is required.
 
 ### Isolation boundary
 

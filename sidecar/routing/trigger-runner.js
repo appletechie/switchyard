@@ -35,7 +35,7 @@
 'use strict';
 const T = require('./triggers.js');
 const { makeLineRunner } = require('./line-runner.js');
-const Pipeline = require('../../frontend/app/pipeline.js');
+const Pipeline = require('../../shared/pipeline.js');
 // TYPED OUTCOMES: a stage finished only when its run row's outcome SUCCEEDED (a provider-cut 'done' did not)
 
 const MAX_PENDING = 5;   // work items waiting behind the one in flight, per trigger — a burst beyond this is refused

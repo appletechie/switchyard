@@ -1,7 +1,7 @@
 /* Exact metadata for a routine's captured destination and canonical publication.
    These receipts never authorize transport or transcript writes on their own. */
 'use strict';
-const Kinds = require('../../frontend/app/turnkinds.js');
+const Kinds = require('../../shared/turnkinds.js');
 const { isDeepStrictEqual } = require('node:util');
 const owns = (o, key) => !!o && Object.prototype.hasOwnProperty.call(o, key);
 const plain = o => !!o && typeof o === 'object' && !Array.isArray(o) &&

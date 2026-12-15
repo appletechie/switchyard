@@ -29,9 +29,9 @@ const { note } = require('../failopen.js');
 const { withVoiceStyle } = require('./voice-style.js');
 const { TaskIntent } = require('../../frontend/app/fork.js');   // the held-call stamp a phone step reads as "not run yet"
 // TYPED OUTCOMES: a finished run's state on the phone is its recorded outcome, read through the ONE resolver every surface shares
-const RunOutcome = require('../../frontend/app/runoutcome.js');
+const RunOutcome = require('../../shared/runoutcome.js');
 // TURN IDENTITY: the one turnId grammar, the phone host's mint ('ph' + runId) and the client time conversion
-const TurnKinds = require('../../frontend/app/turnkinds.js');
+const TurnKinds = require('../../shared/turnkinds.js');
 const TurnMerge = require('../../frontend/app/turnmerge.js');
 const TurnWindow = require('../turn-window.js');
 const TurnView = require('../turn-view.js');   // the display view's forgotten side channel rides to the identity block (commit 11)

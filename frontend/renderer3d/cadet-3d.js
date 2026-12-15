@@ -160,7 +160,7 @@ export function createCadet3D(THREE, matLib, appearance = null) {
   if (!isHero && app.color) {
     try { accentColor.set(app.color); } catch (_) {}
   }
-  const trimAccentHex = isHero ? GOLD_HEX : accentColor.getHex();
+  const trimAccentHex = app.uniform ? 0xfaba50 : isHero ? GOLD_HEX : accentColor.getHex();
 
   // Primary suit armor material (matte ceramic white by default; distinct industrial finish per skin)
   const suitWhiteMat = trackMat(new THREE.MeshStandardMaterial({
@@ -175,6 +175,7 @@ export function createCadet3D(THREE, matLib, appearance = null) {
   }));
   const shoulderAccentMat = trackMat(new THREE.MeshStandardMaterial({
     color: trimAccentHex,
+    emissive: app.uniform ? 0x995411 : 0x000000,
     roughness: 0.34,
     metalness: isHero ? 0.78 : 0.45,
   }));

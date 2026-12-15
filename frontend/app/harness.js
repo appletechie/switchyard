@@ -1569,6 +1569,9 @@ const Harness = (() => {
       const reqBody = harnessId
         ? { harness: harnessId, harnessModel: harnessModel || undefined, messages, agentId: agentId || 'agent', isTask: !!isTask }
         : { model, provider, reasoningEffort, system, messages, agentId: agentId || 'agent', isTask: !!isTask, recurring: !!recurring };
+      if (harnessId !== undefined && !internal && typeof HarnessPicker !== 'undefined' && HarnessPicker.verify) {
+        reqBody.assignmentRevision = await HarnessPicker.verify(agentId || 'agent', harnessId, harnessModel);
+      }
       if (recovery && recovery.sourceRunId && recovery.continuationId && recovery.continuationToken) {
         reqBody.recovery = {
           sourceRunId: String(recovery.sourceRunId), continuationId: String(recovery.continuationId),

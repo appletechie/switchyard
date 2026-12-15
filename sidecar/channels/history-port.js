@@ -2,7 +2,7 @@
    namespace; they are never serialized or reconstructed from a request body. */
 'use strict';
 const View = require('../turn-view.js');
-const Kinds = require('../../frontend/app/turnkinds.js');
+const Kinds = require('../../shared/turnkinds.js');
 const SID = /^[A-Za-z0-9_-]{1,64}$/;
 const KEY = /^[A-Za-z0-9_-]{1,40}$/;
 const SHA = /^[a-f0-9]{64}$/;

@@ -1,6 +1,6 @@
 [package]
 name = "switchyard-desktop"
-version = "0.15.5"
+version = "2.0.0-alpha.1"
 description = "Switchyard native desktop shell for the gamified AI-agent harness"
 authors = ["Switchyard"]
 edition = "2021"

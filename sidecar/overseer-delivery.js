@@ -2,8 +2,8 @@
 // Publish a successful review from its complete durable execution, never from the run's bounded preview.
 // The review keeps its original run id until this strict write succeeds, including after a restart.
 const TurnDelivery = require('./turn-delivery.js');
-const TurnKinds = require('../frontend/app/turnkinds.js');
-const RunOutcome = require('../frontend/app/runoutcome.js');
+const TurnKinds = require('../shared/turnkinds.js');
+const RunOutcome = require('../shared/runoutcome.js');
 const { DELIVERY_TEXT_MAX } = require('./runstore.js');
 function publish(deps, review, run) {
   if (!run || !RunOutcome.ofRow(run).ok || run.runId !== review.reviewRunId ||

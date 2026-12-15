@@ -1,6 +1,6 @@
 /* Pure transcript visibility and output shapes. Raw IO and durable proofs belong to transcriptstore. */
 'use strict';
-const Kinds = require('../frontend/app/turnkinds.js');
+const Kinds = require('../shared/turnkinds.js');
 const ROW_IDS = Symbol('switchyard.transcript.row-ids');
 // One message's place in the canonical rows, set by the HOST at assembly (summary-cover.js) and read when a fold must say which
 // rows it summarized. Non-enumerable and symbol-keyed: it never reaches a wire, a JSON copy or a spread, and an elided copy

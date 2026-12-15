@@ -36,6 +36,7 @@ const REQUIRED_3D_ASSETS = [
   'renderer3d/portraits-3d.js',
   'renderer3d/terrain-3d.js',
   'renderer3d/backdrop-3d.js',
+  'renderer3d/foundry-3d.js',
   'renderer3d/orchestration-3d.js',
   'renderer3d/world3d.js',
   'renderer3d/viewport-controls.js',
@@ -593,4 +594,130 @@ test('trackpad reversals preserve the cursor anchor between damped camera frames
     assert.ok(Math.abs((cursor.z - displayed.z) / radius + 2.5 / 30) < 1e-12);
   }
   assert.ok(Math.abs(goal.x - 12) < 1e-12 && Math.abs(goal.z - 8.5) < 1e-12);
+});
+
+test('Foundry keeps every saved backdrop selectable and provides a 2D floor', async () => {
+  const { backdropState } = await importLocal('frontend/renderer3d/backdrop-3d.js');
+  const { createCanvas } = require('@napi-rs/canvas');
+  const source = fs.readFileSync(path.join(FRONTEND, 'app', 'spacebg.js'), 'utf8');
+  const skies = vm.runInNewContext(source + '\nSpaceBG;', {
+    document: { createElement: () => createCanvas(1, 1) },
+  });
+  assert.equal(skies.getBackdrop(), 'foundry');
+  assert.deepEqual(backdropState(skies.getBackdrop()), { id: 'foundry', terrain: null, sky: null });
+  const ctx = createCanvas(240, 140).getContext('2d');
+  assert.equal(skies.draw(ctx, 240, 140, 0, { panX: -30, panY: 30 }), true);
+  assert.ok(new Set(ctx.getImageData(0, 0, 240, 140).data).size > 5, 'workshop tiles include surface detail');
+  for (const id of ['void', 'belt', 'galaxy', 'nursery', 'ocean', 'city', 'foundry']) {
+    assert.equal(skies.setBackdrop(id), id);
+    assert.equal(backdropState(id).id, id);
+  }
+});
+
+test('Five workstations stay outside the editable floor, share draws, pick by lane and dispose', async () => {
+  const THREE = await importLocal('frontend/vendor/three/three.module.min.js');
+  const { createFoundry } = await importLocal('frontend/renderer3d/foundry-3d.js');
+  const roster = { agents: [
+    { id: 'a1', lane: 'marketing', status: 'blocked' },
+    { id: 'a2', lane: 'marketing', status: 'running' },
+  ] };
+  for (const [width, depth, cosmetics] of [[18, 11, []], [16, 34, ['equipment','lights','floor']]]) {
+    const b = Object.freeze({ centerX: 7, centerZ: -8, width, depth });
+    const hq = createFoundry(THREE, b, cosmetics);
+    const stats = countVisibleDrawCalls(hq.group);
+    assert.ok(stats.visibleDraws <= 8 && stats.tris < 18000, JSON.stringify(stats));
+    assert.deepEqual(hq.bays.map(bay => bay.id), ['dropship','pod','affiliate','arbitrage','marketing']);
+    const down = (x, z) => new THREE.Ray(new THREE.Vector3(x, 6, z), new THREE.Vector3(0, -1, 0));
+    assert.equal(hq.pick(down(b.centerX, b.centerZ)), null);
+    const floor = new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(b.centerX, 0, b.centerZ),
+      new THREE.Vector3(width, 2, depth));
+    for (const bay of hq.bays) {
+      assert.equal(bay.hit.intersectsBox(floor), false);
+      assert.equal(hq.pick(down(bay.x, bay.z)), bay);
+    }
+    const market = hq.bays[4];
+    hq.update(roster, 100, false);
+    assert.equal(market.agent.id, 'a1');
+    assert.equal(market.status, 'blocked');
+    assert.equal(hq.bays[0].agent, null);
+    const selected = { ...roster, selectedId: 'a2' };
+    hq.update(selected, 500, true);
+    const buffer = hq.group.getObjectByName('foundry-signals').instanceColor;
+    const version = buffer.version;
+    hq.update(selected, 960, true);
+    assert.equal(buffer.version, version, 'Reduced motion keeps the running signal steady');
+    hq.update(selected, 1300, false);
+    assert.equal(market.status, 'running');
+    assert.ok(buffer.version > version);
+    hq.update({ agents: [] }, 1500, false);
+    assert.equal(market.status, 'idle');
+    hq.group.visible = false;
+    assert.equal(hq.pick(down(market.x, market.z)), null);
+    let disposals = 0;
+    hq.group.traverse(child => child.geometry?.addEventListener('dispose', () => disposals++));
+    hq.dispose();
+    assert.equal(disposals, stats.totalMeshes);
+  }
+});
+
+test('A dispatch follows the assigned pair, respects reduced motion and clears its effects', async () => {
+  const THREE = await importLocal('frontend/vendor/three/three.module.min.js');
+  const { createOrchestrationLayer } = await importLocal('frontend/renderer3d/orchestration-3d.js');
+  const layer = createOrchestrationLayer(THREE, null);
+  try {
+    const snap = { T: 12, bodies: [
+      { id: 'lead', px: 12, py: 24 },
+      { id: 'busy', px: 120, py: 48, working: true },
+      { id: 'worker', px: 36, py: 72, working: true },
+    ], orchestration: {} };
+    layer.update(snap, .016, 1000);
+    assert.deepEqual(layer.stats(), { links: 0, packets: 0 }, 'parallel work does not imply a handoff');
+    // Same event shape as the live floor. Both endpoints lie within the first 40 px.
+    const link = { fromId: 'lead', toId: 'worker', fromX: 12, fromY: 24, toX: 36, toY: 72, t0: 1000 };
+    snap.orchestration.summonLinks = [link];
+    snap.orchestration.handoffBoxes = [{ ...link, inPx: true, progress: .5 }];
+    layer.update(snap, .016, 1360);
+    assert.deepEqual(layer.stats(), { links: 1, packets: 1 });
+    const packet = layer.group.getObjectByName('delegation-packet');
+    assert.equal(packet.position.x, 2);
+    assert.equal(packet.position.z, 4);
+    assert.ok(packet.position.y > 1);
+    const arc = layer.group.getObjectByName('delegation-link');
+    const points = arc.children[0].geometry.attributes.position;
+    assert.equal(points.getX(0), 1);
+    assert.equal(points.getZ(0), 2);
+    snap.bodies[2].px = 48;
+    layer.update(snap, .016, 1510, true);
+    assert.deepEqual(layer.stats(), { links: 1, packets: 0 });
+    assert.equal(points.getX(points.count - 1), 4, 'link follows the moving recipient');
+    assert.equal(points.getZ(points.count - 1), 6);
+    const bead = arc.children[2].position.clone();
+    layer.update(snap, .016, 1650, true);
+    assert.ok(bead.equals(arc.children[2].position));
+    snap.orchestration = {};
+    layer.update(snap, .016, 1800);
+    assert.deepEqual(layer.stats(), { links: 0, packets: 0 });
+  } finally {
+    layer.dispose();
+  }
+});
+
+test('Work notices use the selected agent’s actual blocker and discard stale actions', async () => {
+  const { workNotice, chatterText } = await importLocal('frontend/renderer3d/overlays-3d.js');
+  assert.equal(chatterText('14,4,11,4,9,12,16,14,12'), '');
+  assert.equal(chatterText({ text: 'Opening report' }), 'Opening report');
+  const { operatorForLane } = await importLocal('frontend/renderer3d/foundry-3d.js');
+  const agents = [
+    { id: 'research', lane: 'pod', status: 'running', action: 'Read report' },
+    { id: 'design', lane: 'pod', status: 'blocked', action: 'Check template', reason: 'Waiting for store access' },
+    { id: 'sales', lane: 'marketing', status: 'review', action: 'Review draft' },
+  ];
+  const blocked = workNotice(operatorForLane({ agents }, 'pod'));
+  assert.equal(blocked.text, 'Waiting for store access');
+  assert.equal(blocked.live, false);
+  const running = workNotice(operatorForLane({ agents, selectedId: 'research' }, 'pod'));
+  assert.equal(running.text, 'Read report');
+  assert.ok(running.live);
+  assert.equal(workNotice(agents[2]).label, 'Review');
+  for (const status of ['unknown', 'idle']) assert.equal(workNotice({ ...agents[1], status }), null);
 });

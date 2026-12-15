@@ -69,7 +69,7 @@
    Pure: no clock, no randomness, no I/O of its own — every write is the injected store's. */
 'use strict';
 
-const TurnKinds = require('../frontend/app/turnkinds.js');
+const TurnKinds = require('../shared/turnkinds.js');
 const TurnAttachment = require('./turn-attachment.js');
 const { ATTACHMENT_TAINT } = require('./taint.js');
 const ROW_KINDS = new Set(['station', 'hop']);

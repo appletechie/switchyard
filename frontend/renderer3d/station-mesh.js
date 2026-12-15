@@ -1496,7 +1496,7 @@ function buildFloorsAndUnderside(geo, analysis, floorBatch, alwaysBatch, pickBat
         }
       }
 
-      // Painted service lanes and a compass rose on open industrial decks.
+      // Painted service lanes and the Switchyard rail mark on open industrial decks.
       // These are flush decals only, with no change to the walk or pick mesh.
       const material = geo.matOf?.(zId) || 'plate';
       const industrial = ['plate', 'panel', 'spine', 'tread', 'resin'].includes(material);
@@ -1515,26 +1515,41 @@ function buildFloorsAndUnderside(geo, analysis, floorBatch, alwaysBatch, pickBat
           }
         }
       }
-      let compass = industrial && rw >= 10 && rh >= 9;
-      for (let x = mx - 2; compass && x <= mx + 2; x++) {
+      let markClear = industrial && rw >= 10 && rh >= 9;
+      for (let x = mx - 2; markClear && x <= mx + 2; x++) {
         for (let z = mz - 2; z <= mz + 2; z++) {
-          if (!clear(x, z)) compass = false;
+          if (!clear(x, z)) markClear = false;
         }
       }
-      if (compass) {
-        for (let i = 0; i < 64; i++) {
-          const a = i * Math.PI / 32;
-          const mark = (dist, w, d) => floorBatch.addRotatedBox('deckPaint',
-            mx + Math.sin(a) * dist, 0.004, mz + Math.cos(a) * dist, w, 0.003, d, a);
-          if (i % 16 > 1 && i % 16 < 15) mark(1.88, 0.19, 0.065);
-          if (i % 2 === 0) mark(1.61, 0.045, i % 8 === 0 ? 0.26 : 0.085);
-          if (i % 16 === 0) mark(2.01, 0.12, 0.48);
+      if (markClear) {
+        // Follow switchyard.svg with strips in the existing deck-paint batch.
+        // Flat continuous edges avoid hairline cracks between curve segments.
+        const point = (x, y) => [mx + (x - 50) * .034, mz + (y - 50) * .034];
+        function rail(x, z, start, c1, c2, end, endZ, stop) {
+          const pts = x === start ? [] : [point(x,z)];
+          for (let i = 0; i <= 12; i++) {
+            const t = i / 12, u = 1 - t;
+            pts.push(point(start*u**3 + 3*c1*t*u*u + 3*c2*t*t*u + end*t**3,
+              z*u**3 + 3*z*t*u*u + 3*endZ*t*t*u + endZ*t**3));
+          }
+          if (stop > end) pts.push(point(stop,endZ));
+          let prev;
+          for (let i = 0; i < pts.length; i++) {
+            const a = pts[Math.max(i-1,0)], b = pts[Math.min(i+1,pts.length-1)];
+            const theta = Math.atan2(b[1]-a[1], b[0]-a[0]);
+            const dx = .15 * Math.sin(theta), dz = .15 * Math.cos(theta);
+            const [cx,cz] = pts[i], next = [[cx-dx,cz+dz],[cx+dx,cz-dz]];
+            if (prev) floorBatch.addPolygonPrism('deckPaint', [prev[0], next[0], next[1], prev[1]],
+              .003, .005, 1, { sides: false, bottom: false });
+            prev = next;
+          }
         }
-        for (let i = 0; i < 8; i++) {
-          const point = (angle, length) => [mx + Math.sin(angle) * length, mz + Math.cos(angle) * length];
-          const a = i * Math.PI / 4;
-          floorBatch.addPolygonPrism('deckPaint', [point(a - 0.39, 0.33), point(a, i % 2 ? 0.7 : 1.31),
-            point(a + 0.39, 0.33), point(a, 0.18)], 0.003, 0.005, 1, { sides: false, bottom: false });
+        rail(12, 74, 23, 43, 48, 70, 26, 87);
+        rail(12, 49, 19, 37, 37, 54, 26, 54);
+        rail(46, 74, 46, 62, 63, 81, 51, 88);
+        for (const sx of [-1,1]) for (const sz of [-1,1]) {
+          floorBatch.addBox('deckPaint', mx + 1.5*sx, .004, mz + 1.4*sz, .5, .003, .06);
+          floorBatch.addBox('deckPaint', mx + 1.72*sx, .004, mz + 1.13*sz, .06, .003, .48);
         }
       }
 
@@ -1544,7 +1559,7 @@ function buildFloorsAndUnderside(geo, analysis, floorBatch, alwaysBatch, pickBat
         [r.x2 - 2, r.y2 - 2],
         [r.x1 + 2, r.y1 + 2],
         [r.x2 - 2, r.y1 + 2],
-        ...(!compass ? [[Math.floor(mx - 0.5), Math.floor(mz - 0.5) + 1]] : []),
+        ...(!markClear ? [[Math.floor(mx - 0.5), Math.floor(mz - 0.5) + 1]] : []),
       ];
       const used = new Set();
       for (const [gx, gy] of candidates) {

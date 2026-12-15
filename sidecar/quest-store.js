@@ -103,6 +103,9 @@ function normQuest(r) {
         if (!st || st.key == null) return null;
         const o = { key: clip(st.key, 40), label: clip(st.label != null ? st.label : st.key, 80), done: !!st.done };
         if (st.note != null) o.note = clip(st.note, 240);
+        if (Number.isFinite(st.reportedAt)) o.reportedAt = st.reportedAt;
+        if (Number.isFinite(st.verifiedAt)) o.verifiedAt = st.verifiedAt;
+        if (o.verifiedAt && st.verification) o.verification = clip(st.verification, 500);
         return o;
       }).filter(st => st && st.key)
     : [];
@@ -317,10 +320,29 @@ function makeQuestStore(deps) {
       const st = q.steps.find(s => s.key === String(stepKey));
       if (!st || st.done) return undefined;   // unknown/already-done step → idempotent no-op
       st.done = true;
+      st.reportedAt = numOr(now, 0);
       if (note != null) st.note = clip(note, 240);
       out = true;
       return rec;
     }).then(() => out);
+  }
+
+  // Only the operator surface calls this method. A progress tick never
+  // supplies its own verification, and a step cannot complete its parent.
+  function verifyStep(id, key, evidence, now) {
+    const proof = typeof evidence === 'string' ? evidence.trim() : '';
+    if (proof.length < MIN_EVIDENCE) return Promise.resolve(false);
+    let verified = false;
+    return durable.update(STORE_KEY, cur => {
+      const rec = normalize(cur);
+      const quest = rec.quests.find(q => q.id === id && q.status === 'open');
+      const step = quest?.steps.find(s => s.key === key);
+      if (!step?.done || step.verifiedAt) return undefined;
+      step.verifiedAt = numOr(now, 0);
+      step.verification = clip(proof, 500);
+      verified = true;
+      return rec;
+    }).then(() => verified);
   }
 
   // bind the concrete run building a run-contract quest, so completeByContract('run', runId) can find it. A fresh
@@ -516,7 +538,7 @@ function makeQuestStore(deps) {
 
   return {
     read, list, get, openForAgent,
-    mint, forget, setDisposition, reportCompletion, tickStep, bindRun, releaseRun, completeByContract, stallRun, attest, confirmAttest, dismiss,
+    mint, forget, setDisposition, reportCompletion, tickStep, verifyStep, bindRun, releaseRun, completeByContract, stallRun, attest, confirmAttest, dismiss,
     _durable: durable
   };
 }

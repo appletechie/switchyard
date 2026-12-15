@@ -26,7 +26,7 @@
 
 // which run OUTCOMES are a FAILURE worth a lesson (failreview.js REVIEW_OUTCOMES — one table, read from there)
 const Failreview = require('./failreview.js');
-const RunOutcome = require('../frontend/app/runoutcome.js');
+const RunOutcome = require('../shared/runoutcome.js');
 
 const KINDS = ['done', 'failed', 'denied', 'cancelled', 'unfinished'];
 const MODIFIERS = ['denied', 'tainted', 'quoted', 'lineHop'];

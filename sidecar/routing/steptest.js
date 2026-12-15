@@ -55,7 +55,7 @@
 'use strict';
 const { mergeFiles, productOf } = require('./work-product.js');
 const Verdict = require('./verdict.js');
-const Pipeline = require('../../frontend/app/pipeline.js');
+const Pipeline = require('../../shared/pipeline.js');
 const { effectiveLimits, loopDecision, heldStop, preHopStop, hopTurn, lineRefusalStop, asNode, nodeKey } = require('./chain.js');
 const LineFire = require('./line-fire.js');   // a stop's one sentence (lineStop) and a step's own stop code (hopStopCode)
 const { holdOf } = require('./saved-hold.js');   // a saved floor that cannot be proved right now: a refusal to say, never "no next step"

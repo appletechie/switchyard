@@ -23,7 +23,7 @@
   // failopen.note — the tagged SYNC swallow: a fail-open catch must never be invisible.
   const { note: failNote } = (typeof require === 'function') ? require('./failopen.js') : { note: function (tag, e) { console.warn('[failopen] ' + tag + ':', (e && e.message) || e); } };
   // TYPED OUTCOMES: a runner result that names no status is 'done' only when its run SUCCEEDED (frontend/app/runoutcome.js)
-  const RunOutcome = (typeof require === 'function') ? require('../frontend/app/runoutcome.js') : (typeof globalThis !== 'undefined' ? globalThis.RunOutcome : null);
+  const RunOutcome = (typeof require === 'function') ? require('../shared/runoutcome.js') : (typeof globalThis !== 'undefined' ? globalThis.RunOutcome : null);
 
   const ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
   // Sets, not object literals: `({a:1})['constructor']` is truthy, so an object-literal allowlist

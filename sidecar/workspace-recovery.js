@@ -262,6 +262,7 @@ function inventory(root, deps) {
 
 function copyVerified(source, stage, deps) {
   const d = deps || {}, fs = d.fs || fsNative, path = d.path || pathNative;
+  const { controllerImport } = require('./station-recovery.js');
   const expected = inventory(source, { fs, path, maxFileBytes: d.maxFileBytes, maxTotalBytes: d.maxTotalBytes });
   fs.mkdirSync(stage, { recursive: false });
   for (const row of expected) {
@@ -270,7 +271,19 @@ function copyVerified(source, stage, deps) {
     if (!dest.startsWith(stage + path.sep)) throw new Error('unsafe recovery path: ' + row.path);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     const raw = fs.readFileSync(src);
-    fs.writeFileSync(dest, raw);
+    // Local recovery selects a different workspace. Keep the originals
+    // untouched and verify any transformed controller files against the
+    // exact source bytes before updating their migration-receipt hashes.
+    const imported = controllerImport(row.path, raw);
+    if (imported.data !== raw) {
+      if (raw.length !== row.bytes || sha256(raw) !== row.sha256) throw Error('recovery source changed: ' + row.path);
+      row.bytes = imported.data.length;
+      row.sha256 = sha256(imported.data);
+      if (d.reauthentication) for (const receipt of imported.reauthentication) {
+        if (!d.reauthentication.some(r => r.id === receipt.id)) d.reauthentication.push(receipt);
+      }
+    }
+    fs.writeFileSync(dest, imported.data);
     const back = fs.readFileSync(dest);
     if (back.length !== row.bytes || sha256(back) !== row.sha256) throw new Error('recovery read-back mismatch: ' + row.path);
   }
@@ -757,7 +770,8 @@ function applyPendingRecoveryLocked(opts) {
     if (fs.existsSync(staged) || fs.existsSync(rollback)) throw new Error('recovery stage or rollback name already exists');
     writeJournal(requestPath, request, { stage: staged, aside: rollback }, fs, path, now);
     stage = staged;
-    const files = copyVerified(selected.sourceRoot, stage, { fs, path, maxFileBytes: o.maxFileBytes, maxTotalBytes: o.maxTotalBytes });
+    const reauthentication = [];
+    const files = copyVerified(selected.sourceRoot, stage, { fs, path, maxFileBytes: o.maxFileBytes, maxTotalBytes: o.maxTotalBytes, reauthentication });
     writeJsonAtomic(path.join(stage, '.migration-receipt.json'), {
       version: 1, validated: true, sourceRoots: [selected.sourceRoot], files
     }, fs, path, now);
@@ -774,7 +788,8 @@ function applyPendingRecoveryLocked(opts) {
     const result = {
       version: 1, ok: true, applied: true, at: now(), candidateId: selected.id,
       stationName: selected.stationName, restoredFiles: files.length,
-      rollbackRetained: hadGeneration, sourcePreserved: fs.existsSync(selected.sourceRoot)
+      rollbackRetained: hadGeneration, sourcePreserved: fs.existsSync(selected.sourceRoot),
+      ...(reauthentication.length ? { reauthentication } : {})
     };
     writeJournal(requestPath, request, { ready: true, record: recordHash(fs, path, stage), result }, fs, path, now);
     activateGeneration(fs, path, current, stage, rollback, holderOf(o, fs, path, now, current));

@@ -30,7 +30,7 @@
    deterministic: all I/O is the injected `fs` (sync), time is the injected `clock` — no Date.now/rng. */
 'use strict';
 (function (root, factory) {
-  const api = factory(typeof module !== 'undefined' && module.exports ? require('../../frontend/app/turnkinds.js') : root.TurnKinds);
+  const api = factory(typeof module !== 'undefined' && module.exports ? require('../../shared/turnkinds.js') : root.TurnKinds);
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else { root.SK = root.SK || {}; root.SK.channels = root.SK.channels || {}; root.SK.channels.store = api; }
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (TurnKinds) {

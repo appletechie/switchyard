@@ -1,7 +1,7 @@
 'use strict';
 
 const WorldModel = require('../frontend/app/worldmodel.js');
-const Pipeline = require('../frontend/app/pipeline.js');
+const Pipeline = require('../shared/pipeline.js');
 const Save = require('../frontend/app/save.js');
 const { createHash } = require('node:crypto');
 

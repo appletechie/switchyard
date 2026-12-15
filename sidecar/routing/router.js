@@ -8,7 +8,7 @@
    orphan source / dead bay) is NEVER stored, so routing can't loop or send work into a void; resolveTarget returning null lets
    the caller fall back to its own resolution, so real work never stalls. */
 'use strict';
-const Pipeline = require('../../frontend/app/pipeline.js');
+const Pipeline = require('../../shared/pipeline.js');
 const { makeStationStore } = require('../station-store.js');
 const { healPlan } = require('./planlines.js');
 const { fullOffice } = require('../capability/office.js');

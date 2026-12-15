@@ -20,6 +20,8 @@
   const obj = (required, properties) => ({ type: 'object', required, properties });
 
   const EVENTS = {
+    // Invalidation only. The authenticated status read supplies all detail.
+    'operations.changed': obj(['at'], { at: int }),
     // ---- agent runtime (frozen) ----
     'agent.run.start': obj(['agentId', 'runId', 'trigger', 'model'], {
       // ADDITIVE WIDENING (2026-08-28, bug-sweep): 'loop' (loopjob-driver) and 'nightshift' (nightshift

@@ -33,7 +33,7 @@
   // failopen.note — the tagged SYNC swallow (per-tag count + throttled warn): a fail-open catch must never be invisible.
   const { note: failNote } = (typeof require === 'function') ? require('./failopen.js') : { note: function (tag, e) { console.warn('[failopen] ' + tag + ':', (e && e.message) || e); } };
   // the turnId grammar, row kinds and quote stamp (frontend/app/turnkinds.js, the same module the page loads)
-  const TurnKinds = (typeof require === 'function') ? require('../frontend/app/turnkinds.js') : ((typeof globalThis !== 'undefined' && globalThis.TurnKinds) || null);
+  const TurnKinds = (typeof require === 'function') ? require('../shared/turnkinds.js') : ((typeof globalThis !== 'undefined' && globalThis.TurnKinds) || null);
   // the one flattener of a message's text parts (frontend/app/usertext.js; this store's join is its STORED policy)
   const UserText = (typeof require === 'function') ? require('../frontend/app/usertext.js') : ((typeof globalThis !== 'undefined' && globalThis.UserText) || null);
   const TurnView = (typeof require === 'function') ? require('./turn-view.js') : ((typeof globalThis !== 'undefined' && globalThis.TurnView) || null);

@@ -103,7 +103,7 @@
   // plain words for an unclean end ("the model sent back an empty reply…"), the machine reason kept in brackets
   const incompleteRunMessage = (typeof require === 'function') ? require('./stop-reason.js').incompleteRunMessage : (r) => 'run ended without completion: ' + (r || 'missing terminal outcome');
   // TYPED OUTCOMES: how a fire ended, read through the ONE resolver every surface shares (frontend/app/runoutcome.js)
-  const RunOutcome = (typeof require === 'function') ? require('../frontend/app/runoutcome.js') : ((typeof globalThis !== 'undefined' && globalThis.RunOutcome) || null);
+  const RunOutcome = (typeof require === 'function') ? require('../shared/runoutcome.js') : ((typeof globalThis !== 'undefined' && globalThis.RunOutcome) || null);
   // WHO a routine run is (routine id + name, recipe, fire-time idempotency scope) — one definition for this tick and Run Now
   const routineRunIdentity = (typeof require === 'function') ? require('./routine-identity.js').routineRunIdentity
     : function (job, at, kept) { const own = 'cron:' + job.id + ':'; return { cronJobId: job.id, cronJobName: job.name || '', idempotencyScope: (typeof kept === 'string' && kept.indexOf(own) === 0) ? kept : own + String(at == null ? '' : at), recipeId: (job.meta && job.meta.recipeId) || undefined }; };
@@ -1029,7 +1029,10 @@
       //    defaultTz makes a tz-less schedule plan on the host's local wall-clock (G4.1). maxRunMs is the
       //    one-shot fire-claim ceiling (G4.5): planTick suppresses a one-shot with a FRESH claim (in flight)
       //    and reclaims a ZOMBIE claim past this age — the SAME ceiling the lease sweep above uses.
-      const plan = cron.planTick(getJobs(), nowMs, { defaultTz: defaultTz, maxRunMs: maxRunMs, heartbeatStaleMs: heartbeatStaleMs });
+      // An unsupported or unapproved route cannot claim, advance or skip a
+      // schedule. The authoritative store still includes every deferred job.
+      const eligible = typeof d.canClaim === 'function' ? getJobs().filter(d.canClaim) : getJobs();
+      const plan = cron.planTick(eligible, nowMs, { defaultTz: defaultTz, maxRunMs: maxRunMs, heartbeatStaleMs: heartbeatStaleMs });
       // Under a cap, oldest due work gets the next slot. Store order lets a recurring job
       // become due again and repeatedly overtake deferred jobs at the end of the array.
       // scheduledFor survives restart; stable ties preserve the existing order.

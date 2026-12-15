@@ -7,7 +7,7 @@
 
 const { makeToolProgressGuard } = require('./tool-progress-guard.js');
 const { ATTACHMENT_TAINT } = require('./taint.js');   // the bare attachment source: the one taint stamp that decays (taint-replay.js)
-const TurnKinds = require('../frontend/app/turnkinds.js');   // QUOTES_MAX: the ONE quote capacity the rows, the journal and the run record share
+const TurnKinds = require('../shared/turnkinds.js');   // QUOTES_MAX: the ONE quote capacity the rows, the journal and the run record share
 
 /* WINDOW-SCALED PER-RUN TOOL-OUTPUT CAP. The cap exists so a few big reads can't blow the context window, but
    it must sit ABOVE the compaction threshold in bytes: compaction (0.65 × window tokens) is the one event that

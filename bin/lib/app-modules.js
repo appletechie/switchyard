@@ -83,7 +83,7 @@ function load() {
   const req = f => require(path.join(APP_DIR, f));
   const m = {
     dir: APP_DIR,
-    WakeMind: req('wakemind.js'), Dossier: req('dossier.js'), Autonomy: req('autonomy.js'), StationTemplates: req('stationtemplates.js'),
+    WakeMind: req('wakemind.js'), Dossier: req('dossier.js'), Autonomy: require('../../shared/autonomy.js'), StationTemplates: req('stationtemplates.js'),
     WorldModel: req('worldmodel.js'), Interview: req('interview.js'), Classify: req('classify.js'), Profile: req('profile.js'),
     Understanding: req('understanding.js'), NightReport: req('nightreport.js'), Save: req('save.js'), Goals: req('goals.js'),
     Dialogue: req('dialogue.js').Dialogue

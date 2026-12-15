@@ -8,7 +8,7 @@
 // TYPED OUTCOMES: a probe's failure is read with the SAME classifier the run loop uses (its code), and RunOutcome says
 // whether that code means the provider answered and refused, or nothing usable answered
 const { classifyApiError } = require('./providers/errorClass.js');
-const RunOutcome = require('../frontend/app/runoutcome.js');
+const RunOutcome = require('../shared/runoutcome.js');
 const { note: failNote } = require('./failopen.js');
 
 const STATES = Object.freeze({

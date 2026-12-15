@@ -7,7 +7,7 @@ const { createHash, randomBytes } = require('node:crypto');
 const { swallow, note: failNote } = require('./failopen.js');
 // TYPED OUTCOMES: a participant's turn completed only when its run SUCCEEDED (frontend/app/runoutcome.js) — a reply the provider
 // cut ends 'done' too, and was posted whole (partial:false) with its queued hand-offs run on the half answer
-const RunOutcome = require('../frontend/app/runoutcome.js');
+const RunOutcome = require('../shared/runoutcome.js');
 const EARLIER_CHARS = 12000, EARLIER_ONE = 4000;   // the records of the messages a window left out: all together, and one message (the 1:1 note's verbatim budget and per-message cap)
 const ACTIVE = new Set(['connecting', 'running', 'waiting for approval', 'waiting for answer', 'stopping']);
 const clone = x => JSON.parse(JSON.stringify(x));

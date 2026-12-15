@@ -26,7 +26,7 @@
    Pure over injected deps: no clock, no fs, no randomness (lint-determinism). The host wiring is sidecar/forget-wiring.js. */
 'use strict';
 
-const TurnKinds = require('../frontend/app/turnkinds.js');
+const TurnKinds = require('../shared/turnkinds.js');
 
 // Bump when a store is registered or its forget changes: session-tombstones re-runs every non-adopted purged stamp once per bump,
 // so deletes made before an upgrade stop leaking (purgedV catch-up). Adopted stamps are never re-run (I7 limit d).

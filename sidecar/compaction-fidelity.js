@@ -25,7 +25,7 @@
    than the catalog's is adopted. */
 'use strict';
 const UserText = require('../frontend/app/usertext.js');
-const TurnKinds = require('../frontend/app/turnkinds.js');
+const TurnKinds = require('../shared/turnkinds.js');
 
 const VERBATIM_OPEN = '<user_messages_verbatim>';
 const VERBATIM_CLOSE = '</user_messages_verbatim>';

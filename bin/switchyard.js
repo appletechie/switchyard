@@ -560,7 +560,7 @@ async function runCommand(opts, station) {
     const spend = summary.usd ? ' · $' + summary.usd.toFixed(4) : '';
     // the station's outcome in words beside the run's end (a 'done' the provider cut reads "the reply was cut short"). The end itself is
     // RunOutcome.reasonOf (review 4.3): a cut or error-outranked run's receipt never leads with '■ done', as `switchyard watch` prints it
-    const RO = require('../frontend/app/runoutcome.js');
+    const RO = require('../shared/runoutcome.js');
     const said = summary.outcome ? ' · ' + RO.line(summary) : '';
     if (summary.proven) log('■ ' + RO.reasonOf(summary) + (summary.finishReason ? ' (' + summary.finishReason + ')' : '') + said + ' · ' + summary.turns + ' turn(s)' + spend + ' · ' + summary.toolCalls.length + ' tool call(s) · run ' + (summary.runId || '?'));
     else log('■ ' + (dropped ? 'the stream ended without agent.run.end' : 'no terminal event') + ' — reported as ' + summary.reason + ' (nothing proves the run finished)');

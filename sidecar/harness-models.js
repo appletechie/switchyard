@@ -99,4 +99,4 @@ async function choices(spec) {
   return { models, manual: true, source: models.length ? source : 'unavailable' };
 }
 
-module.exports = { choices, customOptions, withModel, parseList };
+module.exports = { validId, choices, customOptions, withModel, parseList };

@@ -74,7 +74,9 @@ function clean(carried) { return fixture.seal.concat([fixture.recordFile, fixtur
 const LAYOUT = ['agent/report.md', 'agent/downloads/receipt.pdf', 'channels/telegram.json', '.checkpoints/a/b.json', 'transcript-history-v2/t1.jsonl', '.run-journal/r1.json',
   '.spend-pending/p1.json', 'line-jobs.json', 'line-spend.json', 'verdict.packets.json', 'skill-evaluations.json', 'skill.nudge.json', '_away.briefing.json', 'discovery.state.json',
   'group-sessions.json', 'voice-cache/v1.bin', '.browser-profile/Default/Cookies', 'codex/tokens.json', '.secrets/provider-keys.json', 'ledger.jsonl', 'scout.state.json',
-  'proc-ledger.json', '.schema-version.json', 'agent.roster.json'];
+  'proc-ledger.json', '.schema-version.json', 'agent.roster.json',
+  '_switchyard.business.json', '_switchyard.business.json.bak', '.runtime-reviews.json', '.runtime-assignments.json',
+  'cron.jobs.json', 'agent/profit-ledger/ledger.db', 'agent/profit-ledger/rules.json'];
 function plant(ws, list) { for (const rel of list || LAYOUT) write(path.join(ws, ...rel.split('/')), 'bytes of ' + rel); }
 const LINK = fixture.carryOnFresh.files[0];
 const LINK_BYTES = '{"url":"https://credits.example","accountId":"acct-7","linkedAt":7}';

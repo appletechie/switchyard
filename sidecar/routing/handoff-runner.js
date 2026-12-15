@@ -41,11 +41,11 @@
 
    Determinism-clean: the clock and ids are injected (index.js owns timers, fs and the hub). */
 'use strict';
-const Pipeline = require('../../frontend/app/pipeline.js');
+const Pipeline = require('../../shared/pipeline.js');
 const { makeLineRunner } = require('./line-runner.js');
 const { mergeFiles } = require('./work-product.js');
 // TYPED OUTCOMES: a step finished cleanly only when its run row's outcome SUCCEEDED (a provider-cut 'done' did not)
-const RunOutcome = require('../../frontend/app/runoutcome.js');
+const RunOutcome = require('../../shared/runoutcome.js');
 const stepOk = x => RunOutcome.ofRow(x).ok;
 const stepEnd = x => (x && x.reason && x.reason !== 'done' ? x.reason : RunOutcome.line(RunOutcome.ofRow(x)));
 const { crewedDocksOnLine } = require('./trigger-runner.js');

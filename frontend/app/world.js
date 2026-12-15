@@ -1771,7 +1771,7 @@ const World = (() => {
       if (hoverCrate) hoverBeltTile = null;   // one voice: the crate's glance replaces the belt's route tag under it
       hoverPlate = (hit || hoverOutbox || hoverCrate || hoverBay) ? null : lwPlateAt(wp);   // LINE WATCH: an INBOX's whole reading
       hoverCap = (hit || hoverOutbox || hoverCrate || hoverBay || hoverPlate) ? null : capPropAt(wp);   // ORG P33: a capability prop's GLANCE nameplate — no pointer: its click does nothing until Andrew picks one, and a pointer would promise it
-      cv.style.cursor = (hit || hoverOutbox || hoverCrate || (hoverBay && failedBayAt(wp)) || arcadeAt(wp) || missionBoardAt(wp) || trophyCaseAt(wp) || pluginTerminalAt(wp) || unboundBayAt(wp) || intakeSampleAt(wp) || intakeFeedAt(wp) || (onDesk && deskAt(wp))) ? 'pointer' : 'default';   // arcade cabinets + a stacked OUTBOX + the MISSION BOARD + the TROPHY CASE + an unbound BAY + a complete-line INBOX + a starved INTAKE are clickable too
+      cv.style.cursor = (wp.lane || hit || hoverOutbox || hoverCrate || (hoverBay && failedBayAt(wp)) || arcadeAt(wp) || missionBoardAt(wp) || trophyCaseAt(wp) || pluginTerminalAt(wp) || unboundBayAt(wp) || intakeSampleAt(wp) || intakeFeedAt(wp) || (onDesk && deskAt(wp))) ? 'pointer' : 'default';   // arcade cabinets + a stacked OUTBOX + the MISSION BOARD + the TROPHY CASE + an unbound BAY + a complete-line INBOX + a starved INTAKE are clickable too
     });
     cv.addEventListener('mouseup', ev => {
       if (kindleArmed) { kindleHolding = false; return; }   // releasing during the kindle lets the spark ebb
@@ -1780,6 +1780,7 @@ const World = (() => {
       if (wasDrag) return;
       const wp = toWorld(ev);
       if (!wp) return;
+      if (wp.lane && world3d?.inspect?.(wp.agentId, wp.lane)) return;
       const selectedNag = (routingNags || []).find(n => wp.x >= n.x * T && wp.x < (n.x + n.w) * T && wp.y >= n.y * T - 10 && wp.y < (n.y + n.h) * T + 2);
       selectedRoutingTile = selectedNag ? selectedNag.x + ',' + selectedNag.y : null;
       // Every body that raises the agent hover nameplate is also a real dossier target. Pass its stable
@@ -1787,6 +1788,7 @@ const World = (() => {
       // reusing the Overseer's index. The greeting remains hero-only: crew clicks open a panel, not a hero line.
       const hit = agentHit(wp);
       if (hit) {
+        if (world3d?.inspect?.(hit.agentId || hit.id)) return;
         if (hit === agent && activity !== 'task') { agent.dir = 'south'; setGlance('south', 1000, performance.now()); curiositySay(SELF_GREET, 0.8, performance.now()); }   // eye contact for the Commander
         if (onClick) onClick(hit.agentId || hit.id);
         return;
@@ -2899,7 +2901,7 @@ const World = (() => {
   function toWorld(ev) {
     if (typeof world3d !== 'undefined' && world3d && world3d.screenToWorldPx) {
       const hit = world3d.screenToWorldPx(ev.clientX, ev.clientY, T);
-      return hit ? { x: hit.x, y: hit.y, propId: hit.propId || null, bodyId: hit.bodyId || null } : null;
+      return hit ? { x: hit.x, y: hit.y, propId: hit.propId || null, bodyId: hit.bodyId || null, lane: hit.lane, agentId: hit.agentId } : null;
     }
     const c = uncurvePoint(toCanvas(ev));
     return c ? { x: (c.x - panX) / scale, y: (c.y - panY) / scale } : null;
@@ -7794,7 +7796,7 @@ const World = (() => {
       geo, geoVer, now, dt, T,
       reducedMotion: reduceMotion(),
       awakening: { wakeDark },
-      backdrop: typeof SpaceBG !== 'undefined' && SpaceBG.getBackdrop ? SpaceBG.getBackdrop() : 'void',
+      backdrop: typeof SpaceBG !== 'undefined' && SpaceBG.getBackdrop ? SpaceBG.getBackdrop() : 'foundry',
       terrain: {
         active: !!(typeof Terrain !== 'undefined' && Terrain.active && Terrain.active()),
         theme: (typeof Terrain !== 'undefined' && Terrain.getGround) ? Terrain.getGround() : null

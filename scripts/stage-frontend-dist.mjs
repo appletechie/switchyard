@@ -40,24 +40,26 @@ function walk(dir, rel, onFile) {
   }
 }
 
+const browserModules = ['specialties.js', 'autonomy.js', 'runoutcome.js', 'line-verdict.js', 'goalloop.js', 'pipeline.js', 'turnkinds.js'];
 export function plan(src = SRC, shared = join(ROOT, 'shared')) {
-  const catalog = join(shared, 'specialties.js');
-  if (!existsSync(catalog) || !statSync(catalog).isFile()) throw new Error('shared specialty catalog missing: ' + catalog);
+  for (const mod of browserModules) {
+    const file = join(shared, mod);
+    if (!existsSync(file) || !statSync(file).isFile()) throw new Error('Missing shared module ' + mod);
+  }
   const kept = { files: 0, bytes: 0 }, dropped = { files: 0, bytes: 0, dirs: new Map() };
   walk(src, '', (rel, size) => {
-    if (rel === 'shared/specialties.js') return; // staging replaces any stale copy with the authority
+    if (browserModules.includes(rel.replace(/^shared\//, '')) && rel.startsWith('shared/')) return; // staging replaces any stale copy with the authority
     if (shouldStage(rel)) { kept.files++; kept.bytes += size; return; }
     dropped.files++; dropped.bytes += size;
     const dir = rel.split('/').slice(0, 3).join('/');
     dropped.dirs.set(dir, (dropped.dirs.get(dir) || 0) + size);
   });
-  kept.files++; kept.bytes += statSync(catalog).size;
+  for (const mod of browserModules) { kept.files++; kept.bytes += statSync(join(shared, mod)).size; }
   return { kept, dropped };
 }
 
 export function stage({ src = SRC, dest = DEST, embed = dest === DEST ? EMBED : dest + '-embed', shared = join(ROOT, 'shared'), log = console.log } = {}) {
   if (!existsSync(src)) throw new Error('frontend source missing: ' + src);
-  const catalog = join(shared, 'specialties.js');
   for (const asset of ['sprites/manifest.json', 'furniture/chair.png', 'models3d/manifest.json']) {
     if (!existsSync(join(src, 'assets', asset))) throw new Error('Missing runtime asset ' + asset);
   }
@@ -78,7 +80,7 @@ export function stage({ src = SRC, dest = DEST, embed = dest === DEST ? EMBED : 
   // Boot data is embedded alongside the page, not fetched from the engine port.
   // Copy from the shared authority on EVERY build; do not maintain a second catalog.
   mkdirSync(join(dest, 'shared'), { recursive: true });
-  cpSync(catalog, join(dest, 'shared', 'specialties.js'));
+  for (const mod of browserModules) cpSync(join(shared, mod), join(dest, 'shared', mod));
   const embedded = stageEmbedded(dest, embed);
   log(`embedded application: ${embedded.bytes} bytes; loose media: ${embedded.mediaBytes} bytes (one copy)`);
   const mb = (b) => (b / 1048576).toFixed(1) + ' MB';

@@ -16,7 +16,7 @@
 
 // TYPED OUTCOMES: a run's success is the outcome its row records (frontend/app/runoutcome.js), never its bare reason — a reply
 // the provider cut and a question nobody was there to answer both end 'done' and were briefed under Done as "ran"
-const RunOutcome = require('../frontend/app/runoutcome.js');
+const RunOutcome = require('../shared/runoutcome.js');
 // a routine record's receipt of its last fire (pure: cron-store's reducers do no IO)
 const { firesOf } = require('./cron-store.js');
 

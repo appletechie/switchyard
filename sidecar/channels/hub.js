@@ -73,7 +73,7 @@
   // non-node embed, which never runs the hub against a real host.
   const StopReason = (typeof require === 'function') ? require('../stop-reason.js') : { stopSentence: (r) => (r ? 'it stopped before finishing (' + r + ')' : '') };
   // TYPED OUTCOMES: how the run ended, read through the ONE resolver every surface shares (frontend/app/runoutcome.js)
-  const RunOutcome = (typeof require === 'function') ? require('../../frontend/app/runoutcome.js') : null;
+  const RunOutcome = (typeof require === 'function') ? require('../../shared/runoutcome.js') : null;
   // THE ONE HOP EXECUTOR (line-job-runner): a work line's later stages run through sidecar/routing/line-runner.js, never a copy here
   const LineRunner = (typeof require === 'function') ? require('../routing/line-runner.js') : null;
   // (GitHub #191) a stage whose record could not be saved before it ran: the line runner's one sentence
@@ -121,7 +121,7 @@
   const { makeRouteBook } = require('./routes.js');
   const ChannelHistory = require('./history-port.js');
   const TurnView = require('../turn-view.js');
-  const TurnKinds = require('../../frontend/app/turnkinds.js');
+  const TurnKinds = require('../../shared/turnkinds.js');
   const DEFAULT_AGENT_PREFIX = 'tg_';
   const HISTORY_HOLD_NOTE = '⚠ Switchyard could not read this chat\'s history, so it did not answer this message (it never answers from another chat\'s history). Send it again in a moment.';
   // HOW A REPLY REACHES THE CHAT (channels/hub-delivery.js): one per hub, made in makeChannelHub.

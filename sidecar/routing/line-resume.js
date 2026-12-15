@@ -47,7 +47,7 @@
      halted() -> E-STOP / fault quiesce is engaged; inflight Map (id -> { abort, endReason, runId, agentId, startedAt }) E-STOP kills through
      runRow(runId) -> the run store's row; now(); */
 'use strict';
-const RunOutcome = require('../../frontend/app/runoutcome.js');
+const RunOutcome = require('../../shared/runoutcome.js');
 const Continuation = require('./line-continuation.js');
 const LineHold = require('./line-hold.js');
 const { note: failNote } = require('../failopen.js');

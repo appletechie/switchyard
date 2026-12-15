@@ -32,7 +32,7 @@
 
    Pure given the store it is handed. */
 'use strict';
-const Kinds = require('../frontend/app/turnkinds.js');
+const Kinds = require('../shared/turnkinds.js');
 const { ATTACHMENT_TAINT } = require('./taint.js');
 const { note: failNote } = require('./failopen.js');
 const { cleanName, cleanMime } = require('./attachment-name.js');

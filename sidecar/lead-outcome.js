@@ -21,7 +21,7 @@
    ofResult(loopResult, { clarifying, ownError }) — the same, over runOnceCore's loop result.
    Pure: facts in, outcome out — no clock, no IO. */
 'use strict';
-const RunOutcome = require('../frontend/app/runoutcome.js');
+const RunOutcome = require('../shared/runoutcome.js');
 
 function of(facts) {
   const f = facts || {};

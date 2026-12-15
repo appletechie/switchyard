@@ -1,6 +1,6 @@
 # Your first session
 
-![Switchyard setup screen showing the local harnesses detected on an example computer](../.github/media/welcome.png)
+![Switchyard welcome screen for a new workspace](../.github/media/welcome.png)
 
 ## Choose the host
 
@@ -23,7 +23,7 @@ Leave this terminal open. It runs the local server and may show short-lived conf
 1. Click **Set up workspace** and name your agent. You can change its appearance later.
 2. Click **Choose harness**. Select **Choose a local harness** to reuse a CLI login, or choose a provider for the built-in agent.
 3. For a local harness, choose the program and a model. **CLI default** uses that program's configuration. Verify the selection and click **Open workspace**.
-4. Look below **Chat** for the harness and model controls. If prompted to **Enable This Computer**, review the access change and complete the confirmation on the host. This setting stays in effect until you change the agent's execution profile.
+4. On the Operations floor, choose your agent and open **Chat**. Look below the composer for the harness and model controls. If prompted to **Enable This Computer**, review the access change and complete the confirmation on the host. This setting stays in effect until you change the agent's execution profile.
 5. Start with a small request such as *Describe the top-level folders in this project. Do not change files.* Check the proposed launch and the recent text it would send. Select **Approve once** to allow that launch or **Deny** to cancel it.
 
 An approval covers the child process. A CLI can use its own tools and permissions throughout that run. See [how routing works](harnesses.md).
@@ -36,7 +36,7 @@ Night Shift checks for work about every 45 minutes while you are away. Increasin
 
 ## Return to your work
 
-Stop the server with **Ctrl+C**. From the same checkout, run `npm start` again and open the same browser address. Your browser stores preferences such as the selected harness. The host stores workspace data separately.
+Stop the server with **Ctrl+C**. From the same checkout, run `npm start` again and open the same browser address. The host stores your workspace, progress and saved harness assignments. This browser retains view preferences. Your existing layout stays available. Use **Use workshop** on Operations to change the backdrop or open **Settings** to choose another.
 
 | Platform | Default workspace on a new install |
 | --- | --- |

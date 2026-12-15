@@ -7,7 +7,7 @@ const path = require('node:path');
 const External = require('./external-harness.js');
 const { makeRunTranscript } = require('./transcript-run.js');
 const TurnDirective = require('./turn-directive.js');
-const TurnKinds = require('../frontend/app/turnkinds.js');
+const TurnKinds = require('../shared/turnkinds.js');
 
 function select(body) {
   if (!body || !Object.prototype.hasOwnProperty.call(body, 'harness') || body.harness === 'switchyard') return null;
@@ -36,15 +36,27 @@ async function run(o, host) {
     transcriptStore, runStore, runJournal, transcriptLiveRuns, redact } = host;
   const id = { agentId, runId };
   const model = spec.model || 'harness/' + spec.id;
-  const identity = { ...id, streamId, trigger: 'directive', model, provider: 'external' + (spec.model ? '/' + spec.id : ''), surface: 'interactive', startedAt };
+  const identity = { ...id, harness: spec.id, requestedModel: spec.model || '', streamId, trigger: 'directive', model, provider: 'external' + (spec.model ? '/' + spec.id : ''), surface: 'interactive', startedAt };
   const title = redact(TurnDirective.title(directive, ''));
   const kinds = TurnKinds.ofRun(o, { internal: false, trigger: 'directive' });
   const tx = makeRunTranscript({ store: transcriptStore, streamId, agentId, runId, stamp: true,
     turnId: () => extra.turnId, rowKind: kinds.rowKind, directiveKind: kinds.directiveKind, taint: () => 'external harness' });
-  const say = (name, fields) => emit(name, { ...id, ...fields });
+  // Persist exactly the public metadata emitted by the adapter. Tool arguments,
+  // result bodies and process output must never be copied into a run trace.
+  const trace = new Map();
+  const say = (name, fields) => {
+    if (name === 'agent.tool_call' && trace.size < 512) {
+      trace.set(fields.callId, { callId: fields.callId, name: fields.name, startedAt: Date.now(),
+        summary: 'Outcome unknown', incomplete: true });
+    } else if (name === 'agent.tool_result' && trace.has(fields.callId)) {
+      Object.assign(trace.get(fields.callId), { ok: fields.ok, isError: fields.isError,
+        summary: fields.ok ? 'Completed' : 'Failed', ms: fields.ms, endedAt: Date.now(), incomplete: false });
+    }
+    emit(name, { ...id, ...fields });
+  };
   const start = () => emit('agent.run.start', { ...identity, ...extra, harness: spec.id });
   let started = false, journal = false, reason = 'error', text = '', tokens = 0, launched = false;
-  let transcriptAck = false;
+  let transcriptAck = false, reportedModel = '';
   function validate() {
     if (!host.canLaunch()) throw new Error('Local harnesses need the This Computer profile on a local agent. Change the execution profile first.');
     if (projectRoot && !host.blessed(projectRoot)) throw new Error('This project is no longer approved. Reconnect it before launching a CLI.');
@@ -89,6 +101,7 @@ async function run(o, host) {
     if (signal.aborted) { reason = 'cancelled'; return; }
     text = redact(result.text);
     tokens = result.tokens;
+    reportedModel = result.reportedModel || '';
     transcriptAck = false;
     tx.drain([{ role: 'assistant', content: text }]);
     transcriptAck = true;
@@ -100,9 +113,11 @@ async function run(o, host) {
   } finally {
     transcriptLiveRuns.delete(runId);
     const endedAt = Date.now();
-    const end = { reason, harness: spec.id, turns: launched ? 1 : 0, tokens, usd: 0, usageMissing: launched && !tokens, unpriced: launched, spendUnknown: launched };
+    const end = { reason, reportedModel, harness: spec.id, turns: launched ? 1 : 0, tokens, usd: 0, usageMissing: launched && !tokens, unpriced: launched, spendUnknown: launched };
     say('agent.run.end', end);
-    runStore.record({ ...identity, ...end, title, projectRoot, turnId: extra.turnId, deliveryText: text, endedAt, durationMs: endedAt - startedAt });
+    const toolTrace = Array.from(trace.values());
+    runStore.record({ ...identity, ...end, title, toolTrace, toolsOk: toolTrace.filter(t => t.ok).length,
+      telemetry: 'external', projectRoot, turnId: extra.turnId, deliveryText: text, endedAt, durationMs: endedAt - startedAt });
     if (journal && transcriptAck) runJournal.finishAndRetire(runId, { ...end, transcriptAck });
   }
   return { reason, text, tokens };

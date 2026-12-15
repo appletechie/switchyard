@@ -1,7 +1,7 @@
 /* One durable public reply, distinct from a run's hidden execution rows. Pure over the Store owner.
    Text is already redacted by the caller; Store applies its normal persistence redaction as well. */
 'use strict';
-const Kinds = require('../frontend/app/turnkinds.js');
+const Kinds = require('../shared/turnkinds.js');
 const SID = /^[A-Za-z0-9_-]{1,64}$/;
 const AGENT = /^[A-Za-z0-9_-]{1,40}$/;
 const positiveId = value => Number.isSafeInteger(value) && value > 0;
