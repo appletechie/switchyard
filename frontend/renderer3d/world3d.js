@@ -26,7 +26,7 @@ import { backdropState, createSkySurface } from './backdrop-3d.js';
 import { createTerrain3D, normalizeTerrainTheme } from './terrain-3d.js';
 import { createGLBRegistry } from './glb-loader.js';
 import { createViewportControls } from './viewport-controls.js';
-import { createFoundry } from './foundry-3d.js';
+import { createFoundry, operatorForLane } from './foundry-3d.js';
 import { createOverlays3D } from './overlays-3d.js';
 
 const DIR_TO_YAW = {
@@ -215,6 +215,8 @@ function createWorldRenderer3D() {
     operations = detail;
     cosmetics = Array.isArray(detail.cosmetics) ? [...detail.cosmetics].sort() : [];
     syncFoundry();
+    // Refresh the DOM immediately, even if the desktop is throttling WebGL.
+    if (lastSnapshot && camera) updateOverlays(lastSnapshot);
   }
 
   // The app owns navigation. Unbound agents and older shells keep their
@@ -225,7 +227,8 @@ function createWorldRenderer3D() {
 
   function inspect(agentId, lane) {
     if (!inspectionEnabled()) return false;
-    const a = operations.agents.find(x => x.id === agentId);
+    // An assignment can change between pointer down and up. Re-read it.
+    const a = lane ? operatorForLane(operations, lane) : operations.agents.find(x => x.id === agentId);
     if (!a && !lane) return false;
     document.dispatchEvent(new CustomEvent('sy:inspect', {
       detail: { agentId: a?.id || null, lane: lane || a?.lane || null },
@@ -1561,11 +1564,15 @@ function createWorldRenderer3D() {
     foundry?.update(operations, nowMs, reducedMotion);
     // 7. Render frame + projected DOM telemetry overlays
     renderFrameNow();
-    if (overlays && typeof overlays.update === 'function') {
-      const tilePixels = viewH / (2 * camSph.radius * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
-      overlays.update(snapshot, projectWorldToScreen, viewW, viewH, crewNames, tilePixels,
-        inspectionEnabled() ? foundry?.bays : null, inspectionEnabled() ? operations : null);
-    }
+    updateOverlays(snapshot);
+  }
+
+  function updateOverlays(snapshot) {
+    if (!overlays) return;
+    const tilePixels = viewH / (2 * camSph.radius * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
+    const hq = inspectionEnabled();
+    overlays.update(snapshot, projectWorldToScreen, viewW, viewH, crewNames, tilePixels,
+      hq ? foundry?.bays : null, hq ? operations : null);
   }
 
   // Use the builder's measured library and workflow panel bounds. Shift
