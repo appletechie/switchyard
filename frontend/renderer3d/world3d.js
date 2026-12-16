@@ -43,6 +43,42 @@ function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
 }
 
+// Fit the *projected* corners. A symmetric radius around the footprint leaves
+// too much space behind the hall, especially at the low diorama angle. Each
+// corner requires D >= z + (x - shift) / tan(right) and likewise on the left.
+// Pair the most demanding corners to solve for distance and lateral offset.
+export function floorFraming(b, width, height, fov, overhead, hq) {
+  const aspect = width / height;
+  const turn = (b.depth > b.width) !== (aspect < .9);
+  const theta = overhead ? 0 : (turn ? Math.PI / 2 : 0) + .26;
+  const phi = overhead ? .28 : (aspect < .9 ? .65 : b.depth > b.width ? .93 : .8);
+  const ct = Math.cos(theta), st = Math.sin(theta), cp = Math.cos(phi), sp = Math.sin(phi);
+  const tan = Math.tan(fov * Math.PI / 360);
+  const pad = Math.min(90, width * .09);
+  const left = tan * aspect * (1 - 2 * (hq && width > 760 ? Math.max(78, pad) : pad) / width);
+  const right = tan * aspect * (1 - 2 * pad / width);
+  const top = tan * (1 - 2 * Math.min(.2, 60 / height));
+  const bottom = tan * (1 - 2 * Math.min(.18, (hq && width < 760 ? 62 : 34) / height));
+  let l = 0, r = 0, t = 0, d = 0;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const x = sx * (b.width / 2 + .5), z = sz * (b.depth / 2 + .5);
+    const across = x * ct - z * st, along = x * st + z * ct;
+    for (const y of [-1.35, 2.1]) {
+      const depth = along * sp + y * cp, up = y * sp - along * cp;
+      l = Math.max(l, -across + depth * left);
+      r = Math.max(r,  across + depth * right);
+      t = Math.max(t,  up + depth * top);
+      d = Math.max(d, -up + depth * bottom);
+    }
+  }
+  const distance = Math.max((l + r) / (left + right), (t + d) / (top + bottom));
+  const across = (r - l + distance * (left - right)) / 2;
+  // Keep the orbit pivot on the floor so cursor-anchored zoom stays accurate.
+  const along = (d - t + distance * (top - bottom)) / (2 * cp);
+  return { x: b.centerX + across * ct + along * st, z: b.centerZ - across * st + along * ct,
+    radius: distance - along * sp, phi, theta };
+}
+
 // Each wheel event changes the goal radius, but several events can share
 // the same displayed camera. Move its target by the same fraction of the
 // ray's offset so the cursor stays fixed throughout the damped motion.
@@ -50,6 +86,12 @@ export function anchorWheelZoom(goal, displayed, hit, radiusChange, displayedRad
   const k = radiusChange / displayedRadius;
   goal.x += (hit.x - displayed.x) * k;
   goal.z += (hit.z - displayed.z) * k;
+}
+
+export function followSubject(bodies, selectedId, focusId) {
+  if (bodies.has(selectedId)) return selectedId;
+  if (bodies.has(focusId)) return focusId;
+  return bodies.keys().next().value;
 }
 
 function lerpAngle(a, b, t) {
@@ -188,6 +230,7 @@ function createWorldRenderer3D() {
   let spaceBackdrop = null;
   let stationMesh = null;
   let foundry = null;
+  let hoveredLane = null;
   let operations = null;
   let cosmetics = [];
   let foundryKey = '';
@@ -207,7 +250,7 @@ function createWorldRenderer3D() {
     }
     foundry.group.visible = !buildMode;
     foundry.yard.visible = backdrop.id === 'foundry';
-    foundry.update(operations, performance.now(), reducedMotion);
+    foundry.update(operations, performance.now(), reducedMotion, hoveredLane);
   }
 
   function receiveOperations(detail) {
@@ -231,7 +274,7 @@ function createWorldRenderer3D() {
     const a = lane ? operatorForLane(operations, lane) : operations.agents.find(x => x.id === agentId);
     if (!a && !lane) return false;
     document.dispatchEvent(new CustomEvent('sy:inspect', {
-      detail: { agentId: a?.id || null, lane: lane || a?.lane || null },
+      detail: { agentId: a?.id || null, lane: lane || a?.lane || null, station: Boolean(lane) },
     }));
     return true;
   }
@@ -353,6 +396,10 @@ function createWorldRenderer3D() {
         radius = Math.max(radius, depth + margin * Math.max(Math.abs(across) / (tanH * buildWidth), Math.abs(height) / vertical));
       }
     }
+    return fitSky(radius);
+  }
+
+  function fitSky(radius) {
     // A tall narrow stage can put the camera outside the original sky dome.
     maxRadius = Math.max(maxRadius, radius * 1.2);
     const skyScale = Math.max(1, maxRadius / 100);
@@ -399,11 +446,8 @@ function createWorldRenderer3D() {
     followId = null;
     autoFit = true;
     if (p === 'follow' && !buildMode && lastSnapshot?.bodies?.length) {
-      followBody(lastSnapshot.focusId || lastSnapshot.bodies[0].id);
-    } else if (p === 'overhead' || p === 'top') {
-      cameraPreset = 'overhead';
-      goalTarget.set(b.centerX, 0.2, b.centerZ);
-      goalSph.set(computeFitRadius(b, 0.28, 1.03, 0.0), 0.28, 0.0);
+      followBody(followSubject(bodyMap, inspectionEnabled() && operations.selectedId, lastSnapshot.focusId)
+        || lastSnapshot.focusId || lastSnapshot.bodies[0].id);
     } else if (p === 'build') {
       cameraPreset = 'build';
       goalTarget.set(b.centerX, 0.15, b.centerZ);
@@ -430,9 +474,18 @@ function createWorldRenderer3D() {
       goalTarget.set(dx - 0.06, 0.62, dz + 0.35);
       goalSph.set(3.95, 1.06, 0.62);
     } else {
-      cameraPreset = 'diorama';
-      goalTarget.set(b.centerX, 0.22, b.centerZ + 0.10);
-      goalSph.set(computeFitRadius(b, 0.73, 1.04, 0.40), 0.73, 0.40);
+      const overhead = p === 'overhead' || p === 'top';
+      cameraPreset = overhead ? 'overhead' : 'diorama';
+      if (buildMode) {
+        // The blueprint editor has a separately reserved, off-centre viewport.
+        const phi = overhead ? .28 : .73, theta = overhead ? 0 : .4;
+        goalTarget.set(b.centerX, .2, b.centerZ);
+        goalSph.set(computeFitRadius(b, phi, 1.04, theta), phi, theta);
+      } else {
+        const fit = floorFraming(b, viewW, viewH, camera.fov, overhead, inspectionEnabled());
+        goalTarget.set(fit.x, 0, fit.z);
+        goalSph.set(fitSky(fit.radius), fit.phi, fit.theta);
+      }
     }
 
     if (snap || !camInitialized) {
@@ -543,6 +596,14 @@ function createWorldRenderer3D() {
   }
 
   function onWindowPointerMove(ev) {
+    hoveredLane = null;
+    if (!ev.buttons && ev.pointerType !== 'touch' && inspectionEnabled()) {
+      if (ev.target === stageCanvas && setRayFromClient(ev.clientX, ev.clientY)) {
+        hoveredLane = foundry?.pick(_raycaster.ray)?.id;
+      } else {
+        hoveredLane = ev.target?.closest?.('.w3d-station')?.dataset.lane;
+      }
+    }
     if (!pointerDrag) return;
     const dx = ev.clientX - pointerDrag.lastX;
     const dy = ev.clientY - pointerDrag.lastY;
@@ -562,6 +623,7 @@ function createWorldRenderer3D() {
 
   function onWindowPointerUp() {
     pointerDrag = null;
+    hoveredLane = null;
   }
 
   function handlePointerDown(ev) {
@@ -1550,6 +1612,9 @@ function createWorldRenderer3D() {
     syncBodies(snapshot.bodies || [], currentT, dt, nowMs, ov.hoverAgent || null);
     if (hadCrew !== (bodyMap.size > 0)) syncViewportBar();
     if (followId) {
+      // The selected specialist may gain or lose a body while following.
+      // Retarget in place so the user's camera angle and zoom survive.
+      if (inspectionEnabled()) followId = followSubject(bodyMap, operations.selectedId, snapshot.focusId);
       const subject = bodyMap.get(followId);
       if (subject) goalTarget.set(subject.wx, 0.58, subject.wz);
       else setCameraPreset('diorama');
@@ -1561,7 +1626,7 @@ function createWorldRenderer3D() {
       orchestration.update(snapshot, dt, nowMs, reducedMotion);
     }
 
-    foundry?.update(operations, nowMs, reducedMotion);
+    foundry?.update(operations, nowMs, reducedMotion, hoveredLane);
     // 7. Render frame + projected DOM telemetry overlays
     renderFrameNow();
     updateOverlays(snapshot);

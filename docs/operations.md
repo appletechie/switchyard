@@ -2,11 +2,11 @@
 
 ## Read the room
 
-**Operations** opens on the last workspace. A new profile uses the workshop. A saved backdrop stays selected until you choose **Use workshop** or another scene in Settings. Select a workstation or use the **Team** list and **Missions** with the keyboard. The inspector shows configuration before the first run and runtime details for live or recent executions. An unreported model stays unknown. Select **Chat** for the agent's sessions and **Operations** to return.
+**Operations** opens on the last workspace. A new profile uses the workshop. A saved backdrop stays selected until you choose **Use workshop** or another scene in Settings. The floor fills the available space. Open the team dock with **Toggle team roster**. Pick a portrait for an agent or a workstation for its department, staffing and assignments. **Follow** tracks the selected agent when a 3D body is present. The dock and **Missions** work with the keyboard and in 2D. Press Escape or use the close button to dismiss the inspector. The inspector shows configuration before the first run and runtime details for live or recent executions. An unreported model stays unknown. Select **Chat** for the agent's sessions and **Operations** to return.
 
-**Activity** lists persisted runs and automation decisions. Open an event to examine the execution ID, reported usage, business result, evidence and failures. **Completed** includes processes that exited successfully with a blocked research result. **Issues** helps find those runs. A disconnected view can retain its last snapshot. Check the connection indicator and refresh before acting on it.
+**Activity** expands the latest event into a timeline of persisted runs and automation decisions. Consecutive identical decisions share a row with a repeat count. The full history remains unchanged. Open an event to examine the execution ID, reported usage, business result, evidence and failures. **Issues** includes blocked and partial outcomes even when a process exited successfully. These stay out of **Completed**. Select the **blocked** count to distinguish agent holds from the latest routine reports and see the next steps. A past Night Shift hold can remain in history after the review queue clears. A disconnected view can retain its last snapshot. Check the connection indicator and refresh before acting on it.
 
-Use **View limits** to distinguish a daily Night Shift allowance from the rolling token window, active jobs, approvals and scheduler health. A hold with no release time needs attention or another check. **Stop** opens a confirmation before interrupting supported work and blocking new agent launches. Check a CLI's workspace for any changes already made. The stop persists across restarts. The native desktop also requests a stop when draining the sidecar. Select **Emergency stop · Resume** to review and resume work. Enabled routines that have come due may run immediately.
+Select the cycle count or use **View limits** in the expanded roster to distinguish a daily Night Shift allowance from the rolling token window, active jobs, approvals and scheduler health. A hold with no release time needs attention or another check. **Stop** opens a confirmation before interrupting supported work and blocking new agent launches. Check a CLI's workspace for any changes already made. The stop persists across restarts. The native desktop also requests a stop when draining the sidecar. Select **Emergency stop · Resume** to review and resume work. Enabled routines that have come due may run immediately.
 
 ## Staff and verify a mission
 
@@ -40,6 +40,13 @@ A distinct accepted finding, reviewed paper listing or eligible verified outcome
   }
 ]
 ```
+
+**Reading the queue**
+
+- **Positive spread** filters open listings whose sold comparison exceeds the asking price before costs. **Sources** identifies incomplete listing or sale evidence. A comparison at least 90 days older than the observation gets a reminder to recheck it.
+- **Draft source check** prepares an unsent chat message for the arbitrage specialist, or the selected agent if the desk is unstaffed. The batch draft includes only listings missing source inputs. Inspect a single item to target it directly. Check the recipient and draft before sending. A separate specialist routine can cover different products.
+- **Estimate costs** offers only listings with source inputs and missing costs during the open window. Select the applicable listings. The preview uses a percentage of the sold price plus a fixed selling fee, a shipping and packing amount, and a return allowance as a percentage of the sold price. Enter a basis for the estimates. Confirming fills blank costs only. Each listing keeps the basis and shows which values are estimates. Editing the sold price invalidates unchanged percentage-based estimates.
+- **Review** includes listings ready to check and those still needing assumptions. Open a listing and check its sources and amounts before ranking. Estimates alone earn no credits. **Ranked** shows the reviewed shortlist. Paper outcomes remain separate from reconciled profit.
 
 The importer rejects the batch if any URL duplicates an existing or imported listing. It ignores imported reviews and outcomes. Evidence quality can be `unknown`, `limited` or `strong`. Check each source and fill missing costs before confirming a review. Rank is based on expected net divided by the comparison sale price. Expected net subtracts asking price, fees, shipping and return allowance. A simulated sale records a separate hypothetical net. The trial never purchases an item, contacts a seller, posts a listing or changes the ledger. The latest twelve prior trial shortlists remain available after starting subsequent trials.
 

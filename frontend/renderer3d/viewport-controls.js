@@ -50,7 +50,7 @@ export function createViewportControls(parent, actions) {
     ['diorama', 'Diorama', 'Diorama view'],
     ['overhead', 'Top', 'Top view'],
     ['orbit', 'Orbit', 'Orbit the station'],
-    ['follow', 'Follow', 'Follow the agent in CHAT'],
+    ['follow', 'Follow', 'Follow the selected agent'],
   ].map(([id, label, title]) => {
     const b = button(bar, label, title, () => actions.preset(id), id);
     b.dataset.w3dCam = id;

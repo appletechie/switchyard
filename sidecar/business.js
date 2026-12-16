@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { makeDurableJsonStore } = require('./durable-store');
 const { LANES, hash, readFinance } = require('./business-finance');
-const { applyTrial, rank, missing, text, invalid, date, DAY } = require('./business-trial');
+const { applyTrial, rank, describe, text, invalid, date, DAY } = require('./business-trial');
 const { citation } = require('./operations-reports');
 
 const TREES = {
@@ -117,7 +117,7 @@ function accept(s,b,{now,roster,finance,reports,verified,timeline=[]}){
 function view(s,now,finance,verified){
   const week=weekOf(now);
   const confirmed=finance.eligible&&finance.digest===s.confirmation?.digest;
-  const trial=s.trial?{...s.trial,rows:s.trial.rows.map(r=>({...r,missing:missing(r)})),ranks:rank(s.trial.rows)}:null;
+  const trial=s.trial?{...s.trial,rows:s.trial.rows.map(describe),ranks:rank(s.trial.rows)}:null;
   return {schemaVersion:1,at:now,rev:s.rev,lanes:LANES,skills:s.skills,trees:TREES,staff:s.staff,plans:s.plans,
     desks:capacity(s),credits:s.credits,cosmetics:s.cosmetics,prices:PRICES,
     verifiedCount:Object.keys(s.receipts).length,weekly:Object.values(s.receipts).filter(t=>weekOf(t)===week).length,

@@ -899,19 +899,19 @@ html body.vx:not(.vx-b):not(.hud-mode) #screen-connect.active:has(.sy-skinstage-
   top: 0;
   left: 0;
   display: grid;
-  grid-template-columns: 5px auto;
+  grid-template-columns: 10px auto;
   justify-content: center;
   align-content: center;
-  gap: 1px 6px;
+  gap: 4px;
   box-sizing: border-box;
   min-height: 27px;
   padding: 4px;
   color: #f1f5f9;
-  border: 1px solid #4b5d6f;
-  border-radius: 6px;
-  background: #0f1926f2;
+  border: 1px solid #d7e3f02a;
+  border-radius: 14px;
+  background: #11161dd9;
   box-shadow: 0 2px 6px #03142066;
-  font: 600 12px/15px Inter, system-ui, sans-serif;
+  font: 550 13px/16px Inter, system-ui, sans-serif;
   letter-spacing: 0;
   text-transform: none;
   text-shadow: none;
@@ -920,17 +920,19 @@ html body.vx:not(.vx-b):not(.hud-mode) #screen-connect.active:has(.sy-skinstage-
 }
 #stage-wrap button.w3d-station::before {
   content: '';
+  grid-area: 1 / 1;
   width: 5px;
   height: 5px;
   border-radius: 50%;
   background: var(--signal);
-  align-self: center;
+  place-self: center;
 }
+#stage-wrap .w3d-station:has(small:not(:empty))::before { display: none; }
 #stage-wrap .w3d-station small {
-  grid-column: 2;
+  grid-area: 1 / 1;
   color: var(--signal);
-  font: 550 11px/13px Inter, system-ui, sans-serif;
-  text-align: left;
+  font: 750 15px/16px Inter, system-ui, sans-serif;
+  text-align: center;
 }
 #stage-wrap .w3d-station small:empty { display: none; }
 #stage-wrap .w3d-station[data-state=blocked] { --signal: #ff9387; }
@@ -946,4 +948,18 @@ html body.vx:not(.vx-b):not(.hud-mode) #screen-connect.active:has(.sy-skinstage-
   text-shadow: none;
 }
 #stage-3d-bar .w3d-bar-btn { letter-spacing: 0; font-weight: 600; font-size: 12px; }
-#stage-3d-overlays .w3d-name { font: 600 12px/1.25 Inter, system-ui, sans-serif; }
+#stage-3d-overlays .w3d-name {
+  font: 600 13px/19px Inter, system-ui, sans-serif;
+  letter-spacing: normal;
+  background: #11161dd9;
+  border: 1px solid #d7e3f02a;
+  border-bottom: 2px solid var(--crew-color);
+  border-radius: 6px;
+}
+.hq-on #stage-3d-overlays .w3d-plate {
+  border: 1px solid #d7e3f02a;
+  border-left: 3px solid var(--w3d-suit);
+  border-radius: 6px;
+  background: #11161de8;
+  box-shadow: 0 3px 8px #05080d40;
+}
