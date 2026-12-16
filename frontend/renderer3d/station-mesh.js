@@ -1522,6 +1522,37 @@ function buildFloorsAndUnderside(geo, analysis, floorBatch, alwaysBatch, pickBat
         }
       }
       if (markClear) {
+        // A flush turntable inlay anchors the mark. Use the same three
+        // material batches as the vents and service lines, with gaps between
+        // rings to keep their surfaces disjoint even at extreme zoom.
+        const stamp = (mat, points) => floorBatch.addPolygonPrism(mat, points, .002, .004, 1,
+          { sides: false, bottom: false });
+        const polar = (radius, angle) => [mx + radius * Math.cos(angle), mz + radius * Math.sin(angle)];
+        const step = Math.PI / 32;
+        for (let i = 0; i < 64; i++) {
+          const a = i * step, b = a + step;
+          stamp('grateRail', [polar(1.84, a), polar(1.84, b), polar(2.04, b), polar(2.04, a)]);
+          if (i % 16 > 1 && i % 16 < 14) {
+            stamp('deckPaint', [polar(2.07, a), polar(2.07, b), polar(2.12, b), polar(2.12, a)]);
+          } else {
+            stamp('floorSeam', [polar(2.07, a), polar(2.07, a + .045), polar(2.24, a + .045), polar(2.24, a)]);
+          }
+        }
+        // Inlaid tracks point to the two machine banks. Keep a whole tile
+        // of clearance around occupied workstations and room boundaries.
+        for (const side of [-1, 1]) {
+          for (let i = 3; i < rw / 2 - 1.8; i++) {
+            const x = mx + side * i;
+            if (![x - .49, x + .49].every(px => clear(px, mz - .39) && clear(px, mz + .39))) break;
+            for (const rail of [-1, 1]) {
+              const z = mz + rail * .34;
+              floorBatch.addBox('grateRail', x, .003, z, .97, .002, .12, 1, 2);
+              floorBatch.addBox('floorSeam', x, .003, z + rail * .13, .97, .002, .05, 1, 2);
+              if (i % 2) stamp('deckPaint', [[x, mz], [x - side * .17, mz + rail * .19],
+                [x - side * .03, mz + rail * .19], [x + side * .14, mz]]);
+            }
+          }
+        }
         // Follow switchyard.svg with strips in the existing deck-paint batch.
         // Flat continuous edges avoid hairline cracks between curve segments.
         const point = (x, y) => [mx + (x - 50) * .034, mz + (y - 50) * .034];
@@ -1547,10 +1578,6 @@ function buildFloorsAndUnderside(geo, analysis, floorBatch, alwaysBatch, pickBat
         rail(12, 74, 23, 43, 48, 70, 26, 87);
         rail(12, 49, 19, 37, 37, 54, 26, 54);
         rail(46, 74, 46, 62, 63, 81, 51, 88);
-        for (const sx of [-1,1]) for (const sz of [-1,1]) {
-          floorBatch.addBox('deckPaint', mx + 1.5*sx, .004, mz + 1.4*sz, .5, .003, .06);
-          floorBatch.addBox('deckPaint', mx + 1.72*sx, .004, mz + 1.13*sz, .06, .003, .48);
-        }
       }
 
       // Symmetrical recessed deck ventilation grates on clear interior tiles (like bridge-reference.png)

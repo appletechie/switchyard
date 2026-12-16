@@ -101,6 +101,8 @@ export function createOverlays3D(hostEl, inspect) {
   labels.setAttribute('aria-label', 'Inspect workstations');
   hostEl?.appendChild(labels);
   const controls = new Map();
+  // App text zoom also scales the canvas. Use the same media breakpoint as the agent dock.
+  const bottomDock = globalThis.matchMedia?.('(max-width: 760px)');
 
   function stationTag(bay, selectedId, project, w, h, placed) {
     let tag = controls.get(bay.id);
@@ -133,35 +135,28 @@ export function createOverlays3D(hostEl, inspect) {
       el.title = description;
       el.setAttribute('aria-label', 'Inspect ' + description);
       tag.name.textContent = bay.title;
-      tag.status.textContent = compact || state === 'empty' || state === 'idle' ? '' :
-        state === 'review' ? 'Review' : state === 'blocked' ? 'Blocked' :
-        state === 'running' ? 'Running' : 'Unknown';
+      tag.status.textContent = state === 'review' ? '?' : state === 'blocked' ? '!' :
+        state === 'running' ? '▸' : state === 'unknown' ? '–' : '';
     }
     const center = project(bay.x, .2, bay.z);
-    const outer = project(bay.x + (bay.yaw ? bay.side * 2.42 : 0), .2,
-      bay.z + (bay.yaw ? 0 : bay.side * 2.42));
-    const behind = outer.y <= center.y;
-    const pt = behind ? project(bay.x, 2.18, bay.z) : center;
-    const width = bay.id === 'pod' ? 68 : w < 710 ? 84 : 98;
-    const height = tag.status.textContent ? 40 : 27;
-    // At fit zoom the rear three bays can project closer together than
-    // three buttons. Use the outside edge of each end bay for its tag.
-    let spread = 0;
-    if (bay.index === 0 || bay.index === 2) {
-      const step = (bay.width + .25) * (1 - bay.index);
-      const neighbor = project(bay.x + (bay.yaw ? 0 : step), .2, bay.z + (bay.yaw ? step : 0));
-      const dx = center.x - neighbor.x;
-      spread = Math.sign(dx) * clamp(width + 5 - Math.abs(dx), 0, Math.min(24, Math.abs(dx) * .3));
-    }
-    const x = Math.round(pt.x + spread - width / 2);
-    let y = Math.round(behind ? Math.min(outer.y, pt.y) - height - 5 : outer.y + 4);
+    const outer = project(bay.x + (bay.flanked ? bay.side * bay.width / 2 : 0), .25,
+      bay.z + (bay.flanked ? 0 : bay.side * bay.depth / 2));
+    const dx = outer.x - center.x, dy = outer.y - center.y;
+    const side = Math.abs(dx) > Math.abs(dy);
+    const width = bay.id === 'pod' ? 62 : compact ? 86 : 96;
+    const height = 27;
+    const dockBelow = bottomDock?.matches ?? w <= 760;
+    const inset = dockBelow ? 4 : 110;
+    const x = Math.round(clamp(outer.x + (side ? Math.sign(dx) * (width / 2 + 8) : 0) - width / 2, inset, w - width - 4));
+    let y = Math.round(outer.y - (side ? height / 2 : dy < 0 ? height + 8 : -4));
     // There is no label when a bay has scrolled off screen. At steep orbit
     // angles omit a label rather than cover a request or move to another bay.
-    const fits = () => y > 53 && y + height < h - 5 && !placed.some(r =>
+    const fits = () => y > 53 && y + height < h - (dockBelow ? 77 : 5) && !placed.some(r =>
       x < r.x + r.w + 3 && x + width + 3 > r.x && y < r.y + r.h + 3 && y + height + 3 > r.y);
     if (!fits()) y = Math.round(project(bay.x, 2.04, bay.z).y - height - 3);
     if (!fits()) y = Math.round(center.y + 8);
-    const visible = pt.visible && x > 2 && x + width < w - 2 && fits();
+    const visible = center.visible && center.x > 0 && center.x < w && center.y >= 0 &&
+      center.y < h && x > 2 && x + width < w - 2 && fits();
     if (el.hidden === visible) el.hidden = !visible;
     if (!visible) return;
     placed.push({ x, y, w: width, h: height });
@@ -458,6 +453,7 @@ export function createOverlays3D(hostEl, inspect) {
     const overlaysEnabled = ov.overlaysOn !== false;
     const placed = [];
     const selectedId = operations?.selectedId;
+    const hoveredId = ov.hoverAgent?.id;
     const notices = new Map();
     for (const op of operations?.agents || []) {
       const notice = workNotice(op);
@@ -547,9 +543,11 @@ export function createOverlays3D(hostEl, inspect) {
         const hasClock = b.runClock != null && b.runClock !== '';
         if (!notice && !ap && !hasGlyph && !(b.working && hasClock)) continue;
 
-        const hovered = ov.hoverAgent && (ov.hoverAgent.id === b.id || ov.hoverAgent === b);
-        const isFull = Boolean(hovered || (showDetails && ap && (ap.full || b.isHero || closeUp)) ||
-          (notice && !notice.live && notice.text && (notice.blocked || selectedId === b.id || closeUp)));
+        // HQ already surfaces every status in the team rail and lane lights.
+        // Keep details at the point of attention, with one glance per person.
+        if (operations && (hoveredId === b.id || selectedId !== b.id || !crewNames)) continue;
+        const isFull = operations ? closeUp : Boolean(hoveredId === b.id ||
+          (showDetails && ap && (ap.full || b.isHero || closeUp)));
         plateEntries.push({ b, ap, hasGlyph, hasClock, isFull, notice });
       }
       plateEntries.sort((a, c) => Number(c.isFull) - Number(a.isFull));
@@ -562,7 +560,7 @@ export function createOverlays3D(hostEl, inspect) {
         const pt = projectFn(wx, elev, wz);
         if (!inViewport(pt)) continue;
 
-        const name = String(b.name || b.id || 'AGENT').toUpperCase();
+        const name = String(b.name || b.id || 'Agent');
         const task = notice && !notice.live ? notice.text : ap && ap.task ? String(ap.task).replace(/\s+/g, ' ').trim() : '';
         const rawToolName =
           (ap && (ap.tool || ap.name)) ||
@@ -585,7 +583,7 @@ export function createOverlays3D(hostEl, inspect) {
         const metaStr = notice && !notice.live ? notice.label : clockStr && usdStr ? `${clockStr} · ${usdStr}` : (clockStr || usdStr);
         const summaryStr = isFull ? '' : notice && !notice.live
           ? [notice.label, notice.text].filter(Boolean).join(' · ')
-          : notice?.text || (!showDetails ? clockStr || 'working' :
+          : notice ? notice.label : (!showDetails ? clockStr || 'working' :
           task || (toolStr ? `▸ ${toolStr}` : 'working'));
         const toolRow = notice && !notice.live ? '' : toolStr || notice?.text || (isLive ? 'Working…' : '');
         const suit = notice?.color || b.color || '#4ecedd';
@@ -619,6 +617,7 @@ export function createOverlays3D(hostEl, inspect) {
     for (let i = 0; i < bodies.length; i++) {
       const b = bodies[i];
       if (!b) continue;
+      if (operations && (!overlaysEnabled || !crewNames || (b.id !== selectedId && b.id !== hoveredId))) continue;
       const speechText =
         typeof b.bubble === 'string' ? b.bubble : (b.bubble && b.bubble.text ? b.bubble.text : '');
       const chatter = chatterText(b.chatter);
@@ -649,7 +648,8 @@ export function createOverlays3D(hostEl, inspect) {
       for (let i = 0; i < bays.length; i++) {
         const bay = bays[i];
         if (!bay) continue;
-        const label = String(bay.agentName || bay.name || bay.label || bay.role || '').trim().toUpperCase();
+        if (operations && !bay.failed && bay.agentId !== selectedId) continue;
+        const label = String(bay.agentName || bay.name || bay.label || bay.role || '').trim();
         if (!label) continue;
         const wx = (Number(bay.x) || 0) + (Number(bay.w) || 2) * 0.5;
         const wz = (Number(bay.y) || 0) + (Number(bay.h) || 2) * 0.5;
@@ -679,6 +679,7 @@ export function createOverlays3D(hostEl, inspect) {
       for (let i = 0; i < lines.length; i++) {
         const lp = lines[i];
         if (!lp) continue;
+        if (operations && !closeUp) continue;
         const title = String(lp.lineName || lp.name || lp.label || lp.text || '').trim().toUpperCase();
         if (!title) continue;
         const sub = String(lp.budget || lp.sub || lp.toName || '').trim().toUpperCase();
@@ -733,7 +734,8 @@ export function createOverlays3D(hostEl, inspect) {
             b.bubble || chatterText(b.chatter) || b.id === ov.hoverAgent?.id) continue;
         const pt = projectFn(b.px / T, b.seated ? 1.18 : 1.36, b.py / T);
         if (!pt?.visible || pt.y < 94 || pt.y > effH || pt.x < 18 || pt.x > effW - 18) continue;
-        const label = String(b.name || b.id).toUpperCase();
+        if (operations && b.id !== selectedId && !closeUp) continue;
+        const label = String(b.name || b.id);
         const w = Math.min(130, 20 + label.length * 8);
         const x = Math.round(clamp(pt.x - w / 2, 4, effW - w - 4));
         const y = Math.round(pt.y - 28);

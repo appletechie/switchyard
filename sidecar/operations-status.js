@@ -1,7 +1,7 @@
 'use strict';
 
 const { summarize } = require('./operations-review');
-const { timestamp, findings, fromFire, verified, runtime } = require('./operations-reports');
+const { timestamp, findings, fromFire, verified, runtime, guidance } = require('./operations-reports');
 
 const array = x => Array.isArray(x) ? x : [];
 const text = (x, max = 140) => typeof x === 'string' ? x.replace(/[\x00-\x1f\x7f]/g, ' ').trim().slice(0, max) : '';
@@ -140,7 +140,8 @@ function reportsFor(jobs, runs) {
       ...runtime(report.runtime || byId.get(j.lastRunId)),
       result: text(report.result, 30), summary: text(report.summary, 240),
       evidence: array(report.evidence).slice(0, 8).map(e => ({ kind: text(e.kind, 40), label: text(e.label) })),
-      blockers: array(report.blockers).slice(0, 8).map(b => text(b))
+      blockers: array(report.blockers).slice(0, 8).map(b => text(b)),
+      guidance: guidance(j, report)
     };
   }).sort(newest).slice(0, 100);
 }
@@ -157,6 +158,7 @@ function runEvent(row, report) {
     runId: text(row.runId), agentId: text(row.agentId), streamId: text(row.streamId, 180),
     source, title, detail: status.summary, execution: text(report?.execution || row.outcome, 32),
     result: status.result, evidence: status.evidence, blockers: status.blockers,
+    guidance: report?.agentId === (row.agentId || 'agent') ? report.guidance : [],
     ...runtime(row)
   };
 }

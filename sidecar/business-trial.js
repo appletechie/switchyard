@@ -1,7 +1,9 @@
 'use strict';
 const { hash } = require('./business-finance');
 const DAY = 86400000;
-const fields = ['ask','sold','fees','shipping','returns'];
+const costs = ['fees','shipping','returns'];
+const fields = ['ask','sold',...costs];
+const sources = ['comp','soldAt','ask','sold','quality'];
 function invalid(msg) { throw Object.assign(Error(msg),{status:400}); }
 function text(v, max=136) {
   if (typeof v!=='string' || !v.trim() || v.length>max || /[\x00-\x1f]/.test(v)) invalid('Enter a short, single-line value.');
@@ -43,13 +45,83 @@ function candidate(b,now) {
 }
 function missing(r) {
   return ['comp','soldAt','notes',...fields].filter(f=>r[f]==null||r[f]===''||(['ask','sold'].includes(f)&&!r[f]))
-    .concat(r.quality==='unknown'?['quality']:[]);
+    .concat(['strong','limited'].includes(r.quality)?[]:['quality']);
+}
+// Derive progress for existing trials without changing the stored evidence.
+function describe(r) {
+  const gaps=missing(r);
+  const spread=r.ask>0&&r.sold>0 ? r.sold-r.ask : null;
+  const net=spread!==null&&costs.every(k=>Number.isSafeInteger(r[k])) ? spread-r.fees-r.shipping-r.returns : null;
+  const age=(Date.parse(r.seen)-Date.parse(r.soldAt))/DAY;
+  let stage='ready';
+  if(r.outcome) stage='settled';
+  else if(r.reviewed) stage='reviewed';
+  else if(sources.some(k=>gaps.includes(k))) stage='sources';
+  else if(costs.some(k=>gaps.includes(k))) stage='costs';
+  else if(gaps.includes('notes')) stage='notes';
+  return {...r,missing:gaps,stage,spread,net,compAgeDays:Number.isInteger(age)?age:null};
 }
 function rank(rows) {
-  return rows.filter(r=>r.reviewed&&!missing(r).length).map(r=>{
-    const net=r.sold-r.ask-r.fees-r.shipping-r.returns;
-    return {...r, net, margin:Math.round(10000*net/r.sold)/100};
-  }).sort((a,b)=>b.margin-a.margin||b.net-a.net||a.id.localeCompare(b.id));
+  return rows.filter(r=>r.reviewed).map(describe).filter(r=>!r.missing.length&&r.net!==null)
+    .map(r=>({...r,margin:Math.round(10000*r.net/r.sold)/100}))
+    .sort((a,b)=>b.margin-a.margin||b.net-a.net||a.id.localeCompare(b.id));
+}
+function basisPoints(v) {
+  if(!['string','number'].includes(typeof v)||!/^\d{1,3}(\.\d{1,2})?$/.test(String(v))||Number(v)>100)
+    invalid('Enter percentages from 0 to 100 with up to two decimal places.');
+  return Math.round(Number(v)*100);
+}
+// Keep provenance only for values still in use. At most one record per cost.
+function estimates(row) {
+  if(!row.estimate) return [];
+  const {earlier=[],...latest}=row.estimate;
+  return [latest,...earlier];
+}
+function keepEstimates(row,[latest,...earlier]) {
+  if(latest) row.estimate=earlier.length?{...latest,earlier}:latest;
+}
+function retainOnEdit(previous,row) {
+  const active=[];
+  for(const entry of estimates(previous)) {
+    const retained=[];
+    for(const key of entry.fields) {
+      if(previous[key]!==row[key]) continue;
+      // A new sale price invalidates unchanged percentage-based charges.
+      if(previous.sold!==row.sold&&key!=='shipping') row[key]=null;
+      else retained.push(key);
+    }
+    if(retained.length) active.push({...entry,fields:retained});
+  }
+  keepEstimates(row,active);
+}
+function estimate(trial,action,now) {
+  if(now<trial.start||now>=trial.end) invalid('Estimates require an open 14-day observation window.');
+  if(action.confirmed!==true) invalid('Confirm these paper assumptions first.');
+  const {ids}=action;
+  if(!Array.isArray(ids)||!ids.length||ids.length>30||new Set(ids).size!==ids.length)
+    invalid('Select 1 to 30 distinct listings.');
+  const note=text(action.note,160);
+  if(note.length<10||/[\u0085\u2028\u2029]/.test(note)) invalid('Explain the assumptions in 10 to 160 characters on one line.');
+  const feeRate=basisPoints(action.feesPct), returnRate=basisPoints(action.returnsPct);
+  const fixedFee=price(action.fixedFee), shipping=price(action.shipping);
+  if(fixedFee===null||shipping===null) invalid('Enter both a fixed fee and shipping amount.');
+  const terms={at:now,feesPct:feeRate/100,returnsPct:returnRate/100,fixedFee,shipping,note};
+  // Validate the whole selection before writing. Explicit zeroes are known costs.
+  const changes=new Map();
+  for(const id of ids) {
+    const row=trial.rows.find(r=>r.id===id);
+    if(!row||describe(row).stage!=='costs')
+      invalid('Select only unreviewed listings with source evidence and missing costs.');
+    const values={fees:Math.round(row.sold*feeRate/10000)+fixedFee,shipping,returns:Math.round(row.sold*returnRate/10000)};
+    const next={...row}, filled=costs.filter(k=>row[k]==null||row[k]==='');
+    for(const k of filled) {
+      if(values[k]>999999999) invalid('The estimated fee exceeds the listing amount limit.');
+      next[k]=values[k];
+    }
+    keepEstimates(next,[{...terms,fields:filled},...estimates(row)]);
+    changes.set(id,next);
+  }
+  trial.rows=trial.rows.map(row=>changes.get(row.id)||row);
 }
 function applyTrial(state, action, now) {
   if(action.type==='start'){
@@ -61,6 +133,7 @@ function applyTrial(state, action, now) {
   }
   const trial=state.trial;
   if(!trial) invalid('Start the paper trial first.');
+  if(action.type==='estimate') return estimate(trial,action,now);
   if(action.type==='import'){
     if(now>=trial.end) invalid('The 14-day observation window has closed.');
     if(!Array.isArray(action.rows)||!action.rows.length||trial.rows.length+action.rows.length>30)
@@ -81,6 +154,7 @@ function applyTrial(state, action, now) {
     const old=trial.rows.findIndex(r=>r.id===row.id);
     if(old!==-1) {
       if(action.replace!==row.id||trial.rows[old].reviewed) invalid('This listing has already been logged.');
+      retainOnEdit(trial.rows[old],row);
       trial.rows[old]=row;
     } else {
       if(action.replace) invalid('Keep the original listing URL.');
@@ -102,4 +176,4 @@ function applyTrial(state, action, now) {
     r.outcome={at:now, sale, net:sale-r.ask-r.fees-r.shipping-r.returns};
   } else invalid('Unknown paper trial action.');
 }
-module.exports={applyTrial,rank,missing,invalid,text,citation,date,DAY};
+module.exports={applyTrial,rank,describe,missing,invalid,text,citation,date,DAY};
