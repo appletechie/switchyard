@@ -19,6 +19,7 @@
     activity:'M2 12h5l3-8 4 16 3-8h5',stop:'M5 5h14v14H5z',next:'M9 6l6 6-6 6',review:'M5 4h14v16H5zM9 9h6m-6 5h4',
     back:'M15 6l-6 6 6 6',clock:'M12 8v4l3 2M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18',add:'M5 12h14M12 5v14',
     arrow:'M4 12h16m-6-6 6 6-6 6',power:'M12 3v8M7 6a9 9 0 1 0 10 0',
+    collapse:'M6 9l6 6 6-6',expand:'M6 15l6-6 6 6',close:'M6 6l12 12M18 6L6 18',rail:'M3 4h18v16H3zM10 4v16',
     check:'M5 12l5 5 9-10',warning:'M12 3L2 20h20L12 3zM12 9v4m0 3v.5'
   };
   const icon=k=>`<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[k]}"/></svg>`;
@@ -36,7 +37,7 @@
   </header>
   <div id="hq-strip" class="hq"></div>
   <aside class="hq" id="hq-team" aria-label="Agent roster"></aside>
-  <aside class="hq" id="hq-inspector" aria-label="Inspector"></aside>
+  <aside class="hq" id="hq-inspector" hidden tabindex="-1" aria-label="Inspector"></aside>
   <section class="hq" id="hq-log" aria-label="Activity timeline"></section>
   <section class="hq" id="hq-page" hidden></section>
   <div id="hq-notice" class="hq" role="status" hidden></div>`;
@@ -46,8 +47,13 @@
   const dlg=$('#hq-modal');
   let ops=null, business=null, runtime=null, selectedId='', lane='', focused='', page='Operations', tab='All', stale=false;
   let team=[], current=null, timer, due, pending=false, again=false, lastBiz=0, toastTimer, entered=false, generation=0;
+  let panel=null, panelOpener, expanded=false, logOpen=false;
   const data=()=>({agents:team.map(({id,name,lane,status,action,reason})=>({id,name,lane,status:stale||!ops?'unknown':status,action,reason})),selectedId,cosmetics:business?.cosmetics||[]});
-  window.SwitchyardHQ={current:()=>current,refresh:()=>refresh(true)};
+  window.SwitchyardHQ={
+    current:()=>current,
+    refresh:()=>refresh(true),
+    floorHidden:()=>page!=='Operations' && document.body.classList.contains('hq-on'),
+  };
   function notice(message){
     const box=$('#hq-notice');
     box.textContent=message;box.hidden=false;clearTimeout(toastTimer);
@@ -84,12 +90,14 @@
   function agents(){
     return App.agents().map(a=>{
       const run=ops?.active?.find(r=>r.agentId===a.id);
-      const latest=ops?.timeline?.find(t=>t.agentId===a.id&&t.execution);
+      // A historical scheduler hold is not a running or failed agent task.
+      const event=ops?.timeline?.find(t=>t.agentId===a.id&&t.execution&&t.kind!=='decision');
       const report=ops?.reports?.find(t=>t.agentId===a.id);
+      const latest=!event||report?.at>=event.at?report:event;
       const review=reviews().find(t=>t.agentId===a.id);
       const held=ops?.nextWork?.find(t=>t.agentId===a.id&&workRoute(t)?.reason);
       const blocked=ops?.loops?.find(t=>t.agentId===a.id&&t.state==='paused') ||
-        (held?{title:held.title,reason:workRoute(held).reason}:latest?.result==='blocked'?latest:null);
+        (held?{title:held.title,reason:workRoute(held).reason}:latest?.result==='blocked' && latest.source!=='routine' && !latest.jobId?latest:null);
       const status=review?'review':run?'running':blocked?'blocked':'idle';
       return {...a,run,latest,report,review,status,lane:business?.staff[a.id]||defaults[a.id]||'',
         action:run?.tool||run?.source||review?.title||blocked?.title||'',reason:status==='blocked'?(blocked?.reason||blocked?.blockers?.[0]||blocked?.detail||'Check the latest event'):''};
@@ -97,8 +105,18 @@
   }
   function renderTeam(){
     const u=ops?.usage||{},n=ops?.night||{};
-    const teams=team.map(a=>button(avatar(a)+`<span><b>${esc(a.name)}</b><small>${esc(lanes[a.lane]||a.role||'Operator')}</small></span><i class="dot ${a.status}" title="${statusText[a.status]}" aria-label="${statusText[a.status]}"></i>`,'select',a.id,a.id===selectedId?'chosen':'')).join('');
-    put('#hq-team',`<div class="hq-head"><h2>Team <em>${team.length}</em></h2>${button(icon('add')+'<span>Manage team</span>','term','agents','icon-only')}</div>
+    game.dataset.roster=expanded?'expanded':'compact';
+    const teams=team.map(a=>{
+      const state=stale||!ops?'unknown':a.status;
+      const title=esc(a.name+' · '+(statusText[state]||'Unknown'));
+      return `<button type="button" data-hq="select" data-id="${esc(a.id)}" class="${a.id===selectedId?'chosen':''}"
+        title="${title}" aria-label="${title}" aria-pressed="${a.id===selectedId}">
+        ${avatar(a)}<span class="hq-identity"><b>${esc(a.name)}</b><small>${esc(lanes[a.lane]||a.role||'Operator')}</small></span>
+        <i class="dot ${state}" aria-hidden="true"></i></button>`;
+    }).join('');
+    put('#hq-team',`<div class="hq-head">
+        <button type="button" data-hq="roster" class="icon-only" aria-expanded="${expanded}" aria-label="Toggle team roster" title="Toggle team roster">${icon('rail')}</button>
+        <h2>Team <em>${team.length}</em></h2>${button(icon('add')+'<span>Manage team</span>','term','agents','icon-only')}</div>
       <div class="hq-scroll">${teams||nil('Waiting for roster')}</div>
       <section class="hq-resources">
         <h3>Shift capacity</h3>
@@ -106,22 +124,31 @@
         ${kv('Weighted tokens',short(u.weightedTokens)+' / '+short(u.weightedLimit))}${meter(u.weightedTokens,u.weightedLimit)}
         ${button('View limits '+icon('next'),'limits','','plain')}
         ${WorkspaceUI.lookNow().backdrop!=='foundry'?button('Use workshop','foundry','','plain'):''}
-      </section>${button(icon('chat')+'Open chat','chat',selectedId,'chat-link')}`);
+      </section>${button(icon('chat')+'<span>Open chat</span>','chat',selectedId,'chat-link')}`);
   }
   function renderStrip(){
     const n=ops?.night||{},remaining=Number.isFinite(n.limit)&&Number.isFinite(n.used)?n.limit-n.used:null;
     const count=reviews().length;
+    const blocked=team.filter(a=>a.status==='blocked').length;
+    const failed=ops?.reports?.filter(r=>r.result==='blocked').length||0;
+    const gaps=business?.trial?.rows.filter(r=>!r.reviewed&&r.missing.length).length;
     const hold=activeConstraints()[0];
-    put('#hq-strip',`<span><i class="dot running"></i><strong>${fmt(ops?.active.length)}</strong> working</span>
-      ${button(`<i class="dot blocked"></i><strong>${fmt(ops?team.filter(a=>a.status==='blocked').length:null)}</strong> blocked`,'page','Missions')}
-      ${button(icon('review')+`<strong>${fmt(ops?count:null)}</strong> to review`,'review','','hq-attention')}
-      ${button(icon('clock')+`<strong>${fmt(remaining)}</strong> cycles left`,'limits')}
+    const shift=n.halted?'Paused':hold?.label||(n.active?'Enabled':ops?'Off':'Checking');
+    put('#hq-strip',`<span><i class="dot ${ops?.active.length?'running':'idle'}"></i><strong>${fmt(ops?.active.length)}</strong> working</span>
+      ${button(`<i class="dot ${blocked?'blocked':'idle'}"></i><strong>${fmt(ops?blocked:null)}</strong> blocked${failed?`<span class="hq-report-count">· ${failed} reports</span>`:''}`,'issues','','hq-blocked')}
+      ${button(icon('review')+`<strong>${fmt(ops?count:null)}</strong> review`,'review','','hq-attention')}
+      ${button(icon('clock')+`<strong>${fmt(remaining)}</strong><span class="hq-sub">cycles left</span>`,'limits','','hq-cycles')}
+      ${gaps?button(icon('finance')+`<strong>${gaps}</strong><span class="hq-sub">trial gaps</span>`,'page','Finance','hq-trial-link'):''}
       ${ops?.launchesPaused?button('Emergency stop · Resume','resume','','danger'):
-        button('Night Shift · '+esc(n.halted?'Paused':hold?.label||(n.active?'Enabled':ops?'Off':'Checking'))+icon('next'),'limits','','hq-pause')}`);
+        `<button type="button" data-hq="limits" class="hq-pause" title="${esc(shift)}" aria-label="Night Shift · ${esc(shift)}">Night Shift<span>· ${esc(shift)}</span>${icon('next')}</button>`}`);
   }
   function renderAgent(){
+    const inspector=$('#hq-inspector');
+    inspector.hidden=!panel;
+    if(!panel)return;
+    if(panel.kind!=='agent')return renderPanel(panel);
     const a=team.find(a=>a.id===selectedId)||team[0];
-    if(!a)return put('#hq-inspector',nil('Waiting for agent information'));
+    if(!a)return put('#hq-inspector',panelHead('Agent')+nil('Waiting for agent information'));
     const work=a.run||a.latest, plan=business?.plans.find(p=>!p.closed&&p.agentId===a.id);
     const next=ops?.nextWork?.find(t=>t.agentId===a.id);
     const review=a.review;
@@ -129,7 +156,7 @@
     const mode=typeof objective==='object'?objective?.label:objective;
     const prefs=runtime?.assignments?.find(x=>x.agentId===a.id && x.createdAt===a.createdAt) || {runtime:HarnessPicker.selected?.(a),model:HarnessPicker.savedModel?.(a,HarnessPicker.selected?.(a))};
     const task=a.run?`<p>${esc(a.action||'Processing')} · <time data-start="${Number(a.run.startedAt)}">${time(a.run.startedAt)}</time></p>`:'';
-    put('#hq-inspector',`<div class="hq-head"><h2>Inspector</h2>${button('Details '+icon('next'),'details',a.id,'plain')}</div>
+    put('#hq-inspector',`${panelHead('Agent')}
       <div class="hq-profile">${avatar(a)}<div><h2>${esc(a.name)}</h2><small>${esc(lanes[a.lane]||a.role)}</small></div>${tag(ops&&!stale?statusText[a.status]:'Unknown',a.status)}</div>
       <div class="hq-info"><h3>${review?'Decision needed':plan?'Assignment':a.run?'In progress':'Current focus'}</h3>
         <strong>${esc(mode||'Ready for an assignment')}</strong>${task}
@@ -140,15 +167,32 @@
         ${kv('Model',work?(work.model||'Unreported'):(prefs?.model||a.model||'Default'))}
         ${work?kv('Outcome',work.result||'In progress'):''}${next?kv('Next check',date(next.at)):''}
         ${a.report?button('View evidence '+icon('next'),'report',a.report.id,'plain'):''}
+        ${button('Profile & activity '+icon('next'),'details',a.id,'plain')}
       </section>
       <div class="hq-foot">${button(icon('chat')+'Chat','chat',a.id)}${button(icon('missions')+'Missions','page','Missions')}</div>`);
   }
   function renderTimeline(){
-    const filter={All:()=>true,Decisions:t=>/review|decision|approv|verdict|pending/.test(t.kind+' '+t.result+' '+t.title),Issues:t=>['blocked','partial'].includes(t.result)||['failed','refused'].includes(t.execution)||/decline|block|error/.test(t.kind),Completed:t=>t.execution==='succeeded'||t.result==='verified'};
-    const rows=(ops?.timeline||[]).filter(filter[tab]).slice(0,70);
-    put('#hq-log',`<div class="hq-head"><h2>${icon('activity')} Activity</h2><div class="hq-tabs">${Object.keys(filter).map(k=>button(k,'filter',k,k===tab?'chosen':'')).join('')}</div></div>
-      <div class="hq-scroll">${rows.map(t=>button(`<time>${time(t.at)}</time><i class="dot ${esc(t.result||t.execution||'idle')}"></i><b>${esc(App.agentName(t.agentId)||t.source||'System')}</b>
-      <span>${esc(t.title||t.kind)}</span>${tag(t.result||t.execution||t.kind,t.result||'')}${icon('next')}`,'event',t.id)).join('')||nil(ops?'No matching events yet':'Connecting to the activity stream…')}</div>`);
+    const filter={All:()=>true,Decisions:t=>/review|decision|approv|verdict|pending/.test(t.kind+' '+t.result+' '+t.title),Issues:t=>['blocked','partial'].includes(t.result)||['failed','refused'].includes(t.execution)||/decline|block|error/.test(t.kind),Completed:t=>t.result==='verified'||(t.execution==='succeeded'&&!['partial','blocked'].includes(t.result))};
+    const events=(ops?.timeline||[]).filter(filter[tab]).slice(0,70);
+    // Only combine adjacent repeats of the same decision. Retain every run and its evidence.
+    const rows=[];
+    for(const event of events){
+      const prev=rows.at(-1);
+      if(event.kind==='decision'&&prev?.kind==='decision'&&
+         ['source','runId','agentId','title','detail','result','execution'].every(k=>prev[k]===event[k]))prev.repeats++;
+      else rows.push({...event,repeats:1});
+    }
+    const last=ops?.timeline?.[0];
+    game.dataset.activity=logOpen?'open':'closed';
+    put('#hq-log',`<div class="hq-head">
+      <button type="button" data-hq="activity" aria-expanded="${logOpen}" aria-controls="hq-history">
+        ${icon('activity')} Activity ${icon(logOpen?'collapse':'expand')}
+      </button>
+      ${!logOpen&&last?button(`<time>${time(last.at)}</time><i class="dot ${esc(last.result)}"></i><b>${esc(App.agentName(last.agentId)||last.source||'System')}</b><span>${esc(last.title||last.kind)}</span>`,'event',last.id,'hq-last plain'):''}
+      ${!logOpen&&!last?'<small>Waiting for activity</small>':''}
+      <div class="hq-tabs" ${logOpen?'':'hidden'}>${Object.keys(filter).map(k=>button(k,'filter',k,k===tab?'chosen':'')).join('')}</div></div>
+      <div class="hq-scroll" id="hq-history" ${logOpen?'':'hidden'}>${rows.map(t=>button(`<time>${time(t.at)}</time><i class="dot ${esc(t.result||t.execution||'idle')}"></i><b>${esc(App.agentName(t.agentId)||t.source||'System')}</b>
+      <span>${esc(t.title||t.kind)}${t.repeats>1?` · ×${t.repeats}`:''}</span>${tag(t.result||t.execution||t.kind,t.result||'')}${icon('next')}`,'event',t.id)).join('')||nil(ops?'No matching events yet':'Connecting to the activity stream…')}</div>`);
   }
   const cover=(title,subtitle,cta='')=>`<div class="hq-cover"><div><h1>${esc(title)}</h1><p>${esc(subtitle)}</p></div>${cta}</div>`;
   const card=(title,body)=>`<article><h2>${esc(title)}</h2>${body}</article>`;
@@ -186,18 +230,20 @@
       </div></div>`;
   }
   function financePage(b){
-    const f=b.finance,t=b.trial,closed=t?.end<=b.at;
-    const line=r=>row(r.title,`${r.quality} evidence · ${r.margin}% net margin · ${usd(r.net/100)} expected`,button('Inspect','listing',r.id));
-    const trial=t?`<div class="hq-kv"><b>${t.rows.length} / 30 listings</b>${tag(closed?'Closed':'Ends '+date(t.end))}</div>${meter(t.rows.length,30)}
-      ${kv('Reviewed',t.ranks.length)}${kv('Hypothetical results',t.rows.some(x=>x.outcome)?usd(t.rows.reduce((n,r)=>n+(r.outcome?.net||0),0)/100):'No outcomes')}
-      ${closed?button('Start next trial','start'):button(icon('add')+'Log listing','add','','primary',t.rows.length>=30)+button('Import JSON','import','','',t.rows.length>=30)}
-      <h3>Ranked shortlist</h3>${t.ranks.map(line).join('')||nil('Reviewed listings with complete costs will appear here.')}
-      <h3>In review</h3>${t.rows.filter(x=>!x.reviewed).map(r=>row(r.title,r.missing.length?'Missing '+r.missing.join(', '):'Ready to verify',button('Review','listing',r.id))).join('')||nil('No listings awaiting review.')}`:
-      `<p>Track 30 unique listings for 14 days. Compare real asking prices with dated sold examples. Review assumptions and test outcomes without making purchases.</p>${button('Start $0 paper trial '+icon('arrow'),'start','','primary')}`;
+    const f=b.finance;
+    const specialists=team.filter(a=>a.lane==='arbitrage');
+    const related=ops.reports.find(r=>specialists.some(a=>a.id===r.agentId));
+    const next=related&&ops.nextWork.find(j=>j.id===related.jobId);
+    const context=b.trial&&related?card('Specialist activity',
+      row(related.title,date(related.at)+' · '+related.result,button('Read','report',related.id))+
+      nil(related.at<b.trial.start?'This report predates the trial. Draft a check for the current listings.':
+        'Routine reports are separate from the trial. Check the exact product and date before using a finding.')+
+      (next?kv('Next routine',date(next.at)):'')
+    ):'';
     return cover('Finance','Paper outcomes and game credits never enter your private ledger.',tag('USD · '+f.month+' UTC'))+
-      `<div class="hq-columns"><div>${card('Arbitrage · paper trial',trial)}
+      `<div class="hq-columns hq-finance"><div>${paper.overview(b)}
       ${b.archives.map(a=>card('Trial ended '+date(a.end),a.ranks.map(r=>kv(r.title,r.margin+'%')).join('')||nil('No rankings.'))).join('')}</div>
-      <div>${card('Realized profit',`<div class="hq-profit">${usd(f.realized)}</div>${f.available?
+      <div>${context}${card('Realized profit',`<div class="hq-profit">${usd(f.realized)}</div>${f.available?
         kv('Transactions',f.count)+kv('Recorded net',usd(f.recordedNet))+(f.reconciledAt?nil('Confirmed '+date(f.reconciledAt)):nil(f.eligible?'Awaiting your statement reconciliation.':f.count?'Estimated fees need actual amounts.':'No transactions recorded.'))+
         (f.eligible&&!f.reconciledAt?button('Review reconciliation','reconcile'):''):nil(f.reason) }`)}
       ${card('Monthly budgets',f.lanes.map(l=>`<section>${kv(lanes[l.id],usd(l.spent)+' / '+usd(l.cap))}${meter(l.spent,l.cap)}${kv('Recorded net',usd(l.net))}</section>`).join('')+
@@ -222,7 +268,9 @@
       page==='Finance'?financePage(business):page==='Team'?teamPage(business):missions(business,ops));
   }
   function open(title,content){
+    dlg.classList.toggle('hq-sheet',page==='Finance');
     dlg.innerHTML=`<div class="hq-head"><h2 id="hq-dialog-title">${esc(title)}</h2>${button('×','close','','hq-close')}</div><div class="hq-body">${content}<div id="hq-error" role="alert"></div></div>`;
+    dlg.dataset.rev=business?.rev;
     dlg.setAttribute('aria-labelledby','hq-dialog-title');
     dlg.querySelector('.hq-close').setAttribute('aria-label','Close');
     if(!dlg.open)dlg.showModal();
@@ -238,17 +286,7 @@
       field('notes','Assumptions and uncertainty','text',r.notes,false)+
       select('quality','Evidence quality',[['unknown','Unknown'],['limited','Limited'],['strong','Strong']],r.quality),'Save paper listing',r.id));
   }
-  function showListing(id){
-    const t=business.trial,r=t.rows.find(x=>x.id===id);
-    if(!r)return;
-    const link=(label,url)=>url?`<a target="_blank" rel="noopener noreferrer" href="${esc(url)}">${label} ↗</a>`:'';
-    open(r.title,`<p>${link('Listing',r.url)} · ${esc(r.seen)}<br>${link('Sold comparison',r.comp)} ${esc(r.soldAt)}</p>`+
-      ['ask','sold','fees','shipping','returns'].map(k=>kv(k,r[k]===null?'Missing':usd(r[k]/100))).join('')+
-      kv('Quality',r.quality)+nil(r.notes||'No assumptions')+(r.reviewed?(r.outcome?kv('Hypothetical net',usd(r.outcome.net/100)):
-        form('outcome',field('outcome','Hypothetical sale in USD','number'),'Record simulation',id)):
-        (t.end>business.at?button('Edit','edit',id):'')+(r.missing.length?nil('Missing '+r.missing.join(', ')):
-        button('I checked the sources and costs · Rank listing','verify',id,'primary'))));
-  }
+  const paper=createPaperDesk({esc,usd,date,icon,button,tag,nil,kv,form,field,open,card,row});
   function showLimits(){
     const u=ops.usage,n=ops.night;
     open('Automation and limits',kv('Daily cycles',fmt(n.used)+' of '+fmt(n.limit))+kv('Daily reset',date(n.resetsAt))+
@@ -268,29 +306,89 @@
     open('Review queue',list.map(x=>row(x.title,(impact[x.kind]||x.kind)+' · '+date(x.at),button('Review',x.kind==='draft'?'draft':'openReview',x.id))).join('')||
       nil('No decisions are waiting.'));
   }
-  function inspect(t){
+  function panelHead(label){
+    return `<div class="hq-head"><h2>${esc(label)}</h2>
+      <button type="button" data-hq="dismiss" aria-label="Close panel" class="icon-only">${icon('close')}</button></div>`;
+  }
+  function closePanel(){
+    panel=null;
+    renderAgent();
+    if(panelOpener?.isConnected)panelOpener.focus({preventScroll:true});
+    else $('#hq-team .chosen')?.focus({preventScroll:true});
+    panelOpener=null;
+  }
+  function showPanel(kind,id=''){
+    if(page!=='Operations')return;
+    if(!panel)panelOpener=document.activeElement;
+    if(logOpen){logOpen=false;renderTimeline();}
+    panel={kind,id};
+    renderAgent();
+    const el=$('#hq-inspector');
+    el.scrollTop=0;
+    el.focus({preventScroll:true});
+  }
+  function renderPanel({kind,id}){
+    let title,body;
+    if(kind==='lane'){
+      title=lanes[id];
+      const people=team.filter(a=>a.lane===id);
+      body='<h3>Assigned specialists</h3>'+(people.map(a=>row(a.name,statusText[a.status],button('Inspect','select',a.id))).join('')||nil('No specialists assigned.'))+
+        (business?.plans||[]).filter(p=>p.lane===id&&!p.closed).map(p=>row(p.title,p.objective,button('Open','assignment',p.id))).join('')+
+        (id==='arbitrage'&&business?.trial?trialLink(business.trial):'')+
+        button('Staffing','page','Team')+button('Missions','page','Missions')+button('Finance','page','Finance');
+    }else if(kind==='issues'){
+      title='Blockers';
+      const held=team.filter(a=>a.status==='blocked');
+      const reports=(ops?.reports||[]).filter(r=>['partial','blocked'].includes(r.result));
+      body='<h3>Agent holds</h3>'+(held.map(a=>row(a.name,a.reason,button('Inspect','select',a.id))).join('')||nil('No agent holds right now.'))+
+        (business?.trial?trialLink(business.trial):'')+
+        '<h3>Last routine results</h3>'+nil('A routine can finish without resolving the research question.')+
+        (reports.map(r=>row(r.title,r.result+' · '+date(r.at),button('Read','report',r.id))).join('')||nil('No unresolved reports.'))+
+        button('Automation limits','limits');
+    }else{
+      const t=(kind==='event'?ops?.timeline:ops?.reports)?.find(x=>x.id===id);
+      title=kind==='event'?'Activity':'Specialist report';
+      body=t?`<h2>${esc(t.title)}</h2>`+detail(t):nil('This event is no longer in the current snapshot.');
+    }
+    put('#hq-inspector',panelHead(title)+`<section class="hq-data hq-body">${body}</section>`);
+  }
+  function trialLink(trial){
+    const gaps=trial.rows.filter(r=>!r.reviewed&&r.missing.length).length;
+    return row('Paper trial',gaps?gaps+' listings need evidence or costs':trial.ranks.length+' reviewed',button('Inspect','page','Finance'));
+  }
+  function detail(t){
     if(!t)return;
-    open(t.title||'Run details',kv('Agent',App.agentName(t.agentId)||t.agentId)+kv('When',date(t.at))+
+    return kv('Agent',App.agentName(t.agentId)||t.agentId||t.source||'System')+kv('When',date(t.at))+
       kv('Execution',t.execution||'No run')+kv('Business outcome',t.result||'Unverified')+kv('Model',t.model||'Unknown')+kv('Harness',t.harness||'Unknown')+
       (t.tokens!=null?kv('Tokens',fmt(t.tokens)):'')+(t.tool?kv('Tool',t.tool):'')+nil(t.summary||t.detail)+
       (t.blockers||[]).map(x=>row('Blocker',x)).join('')+(t.evidence||[]).map(x=>row(x.kind,x.label)).join('')+
-      (t.runId?kv('Run ID',t.runId):'')+button('Open conversation','chat',t.agentId));
+      (t.guidance?.length?'<h3>Next steps</h3>'+t.guidance.map(nil).join(''):'')+
+      (t.runId?kv('Run ID',t.runId):'')+(team.some(a=>a.id===t.agentId)?button('Open conversation','chat',t.agentId):'');
   }
   function move(name){
-    dlg.close();page=name;
+    $('#hq-notice').hidden=true;
+    dlg.close();page=name;panel=null;panelOpener=null;logOpen=false;expanded=false;
     document.body.classList.add('hq-on');document.body.classList.remove('hq-chat');
     render();$('#hq-page').scrollTop=0;
     window.dispatchEvent(new Event('resize'));
   }
   function chat(id){
+    $('#hq-notice').hidden=true;
     document.body.classList.remove('hq-on');document.body.classList.add('hq-chat');
     dlg.close();
     if(id&&App.agents().some(x=>x.id===id))App.selectAgent(id);
     window.dispatchEvent(new Event('resize'));
   }
   function pick(id){
-    if(team.some(x=>x.id===id))selectedId=id;
-    move('Operations');
+    if(!team.some(x=>x.id===id))return;
+    if(page!=='Operations')move('Operations');
+    if(panel?.kind==='agent'&&selectedId===id){closePanel();return;}
+    selectedId=id;
+    const picked=document.activeElement?.dataset?.hq==='select';
+    expanded=false;
+    render();
+    showPanel('agent',id);
+    if(picked)panelOpener=[...$('#hq-team').querySelectorAll('[data-hq=select]')].find(b=>b.dataset.id===id);
   }
   function showAssignment(p){
     const candidates=ops.reports.filter(r=>r.agentId===p.agentId&&r.at>=p.created&&['partial','verified'].includes(r.result)&&r.evidence.some(e=>e.kind==='citation'));
@@ -342,6 +440,11 @@
     if(type==='staff')b.agentId=id;
     if(type==='confirmFinding')b.checked=true;
     if(type==='add')b.replace=id;
+    if(type==='estimate'){
+      b.ids=new FormData(f).getAll('ids');
+      b.confirmed=f.elements.confirmed.checked;
+      if(!b.ids.length){problem(Error('Choose at least one listing.'));return;}
+    }
     f.querySelector('button').disabled=true;
     try {
       if(type==='import'){
@@ -350,6 +453,10 @@
         delete b.file;
       }
       await action(type,{...b,id,rev:Number(rev)});
+      if(type==='estimate'){
+        paper.setFilter('ready');render();
+        notice(b.ids.length===1?'Estimate saved. Review before ranking.':'Estimates saved. Review each listing before ranking.');
+      }
     }
     catch(err){problem(err);f.querySelector('button').disabled=false;refresh(true);}
   });
@@ -358,8 +465,12 @@
     if(!target)return;
     const {hq:k,id}=target.dataset,b=business,a=team.find(x=>x.id===id);
     try{
-      if(k==='page'||k==='return'){move(id||'Operations');refresh(true);}
+      if(k==='page'||k==='return'){if(id==='Finance')paper.setFilter('all');move(id||'Operations');refresh(true);}
       if(k==='select')pick(id);
+      if(k==='roster'){if(panel)closePanel();expanded=!expanded;renderTeam();}
+      if(k==='activity'){if(panel)closePanel();logOpen=!logOpen;renderTimeline();$('#hq-log [data-hq=activity]').focus({preventScroll:true});}
+      if(k==='dismiss')closePanel();
+      if(k==='issues'){if(page!=='Operations')move('Operations');showPanel('issues');}
       if(k==='foundry'){WorkspaceUI.setLook({backdrop:'foundry'});render();}
       if(k==='chat')chat(id);
       if(k==='term'){dlg.close();WorkspaceUI.openTerm(id);}
@@ -400,8 +511,11 @@
           (a.report?button('Latest report','report',a.report.id):'')+button('Choose harness','harness')+
           (ops?.timeline||[]).filter(x=>x.agentId===id).slice(0,8).map(x=>row(x.title,date(x.at),button('Open','event',x.id))).join(''));
       }
-      if(k==='event') inspect(ops.timeline.find(t=>t.id===id));
-      if(k==='report') inspect(ops.reports.find(t=>t.id===id));
+      if(k==='event'||k==='report'){
+        const item=(k==='event'?ops.timeline:ops.reports).find(t=>t.id===id);
+        if(page==='Operations'&&!dlg.open)showPanel(k,id);
+        else if(item)open(item.title||'Run details',detail(item));
+      }
       if(k==='step') open('Confirm evidence',form('verifyStep',field('evidence','Describe the evidence you checked (10+ characters)'),'Verify step',id));
       if(k==='staff') open('Staffing · '+a.name,form('staff',select('lane','Department',Object.entries(lanes),a.lane),'Assign specialist',id));
       if(k==='plan')planForm();
@@ -419,8 +533,21 @@
         el.dispatchEvent(new Event('input',{bubbles:true}));el.focus();
       }
       if(k==='train'||k==='buy'||k==='collect'||k==='start'||k==='cancel')await action(k,{tree:id,item:id,id});
-      if(k==='listing')showListing(id);
-      if(k==='verify')await action('review',{id});
+      if(k==='listing')paper.show(b,id);
+      if(k==='trial-filter'){paper.setFilter(id);render();}
+      if(k==='costs')paper.costs(b,id);
+      if(k==='research'){
+        const el=$('#chat-input'),agent=team.find(x=>x.lane==='arbitrage')||team.find(x=>x.id===selectedId);
+        if(!agent)throw Error('Select a specialist first.');
+        if(el.value.trim())throw Error('Finish your current chat draft first.');
+        const draft=paper.brief(b,id);
+        chat(agent.id);
+        if(Workstreams.active()?.agentId!==agent.id&&!(agent.id==='agent'&&!Workstreams.active()?.agentId))throw Error('Select the intended specialist before drafting.');
+        if(el.value.trim())throw Error('This chat already has a draft. Your text was kept.');
+        el.value=draft;
+        el.dispatchEvent(new Event('input',{bubbles:true}));el.focus();
+      }
+      if(k==='verify')await action('review',{id,rev:Number(dlg.dataset.rev)});
       if(k==='add')listingForm();
       if(k==='import')open('Import listings',form('import',
         nil('Choose a JSON array with up to '+(30-b.trial.rows.length)+' listings. Use dollars for amounts. Leave unknown costs empty. Every listing enters review.')+
@@ -433,14 +560,16 @@
   });
   document.addEventListener('sy:inspect',e=>{
     if(!entered||!document.body.classList.contains('hq-on'))return;
-    const {agentId,lane}=e.detail;
-    if(agentId)pick(agentId);
-    else if(lanes[lane]){
-      const people=team.filter(a=>a.lane===lane);
-      open(lanes[lane],people.map(a=>row(a.name,statusText[a.status],button('Inspect','select',a.id))).join('')+
-        (business?.plans||[]).filter(p=>p.lane===lane&&!p.closed).map(p=>row(p.title,p.objective,button('Open','assignment',p.id))).join('')+
-        button('Staffing','page','Team')+button('Missions','page','Missions')+button('Finance','page','Finance'));
-    }
+    const {agentId,lane,station}=e.detail;
+    if(agentId&&!station)pick(agentId);
+    else if(lanes[lane])showPanel('lane',lane);
+  });
+  document.addEventListener('keydown',e=>{
+    if(e.key!=='Escape'||e.defaultPrevented||page!=='Operations'||!document.body.classList.contains('hq-on')||
+      document.querySelector('dialog[open]')||game.classList.contains('cinema'))return;
+    if(panel)closePanel();
+    else if(logOpen){logOpen=false;renderTimeline();$('#hq-log [data-hq=activity]').focus();}
+    else if(expanded){expanded=false;renderTeam();}
   });
   async function refresh(force=false){
     if(!entered||(document.hidden&&!force&&ops))return;

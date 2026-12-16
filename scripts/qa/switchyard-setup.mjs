@@ -23,7 +23,15 @@ try {
   const browser = launchChrome({ webgl, profileDir: join(dir, 'chrome') });
   chrome = browser.proc;
   cdp = await browser.ready;
-  const js = expr => evalJS(cdp, expr);
+  // Software WebGL can stall Chrome's main thread during shader compilation
+  // and context teardown on reload. Scope the extra time to this scenario.
+  if (webgl) cdp.timeoutMs = 120_000;
+  const js = async expr => {
+    try { return await evalJS(cdp, expr); }
+    catch (cause) {
+      throw new Error('Setup probe failed: ' + expr.trim().split('\n')[0].slice(0, 160), { cause });
+    }
+  };
   async function until(expr) {
     for (let i = 0; i < 150; i++) {
       if (await js(expr)) return;
@@ -36,6 +44,19 @@ try {
     const el = 'document.querySelector(' + JSON.stringify(selector) + ')';
     await until(el + '?.getClientRects().length && !' + el + '.disabled');
     await js(el + '.click()');
+  }
+  async function checkFloor() {
+    if (!webgl) {
+      assert.equal(await js('World.is3D()'), false);
+      return;
+    }
+    // A canvas can exist before the first draw, or after WebGL has failed.
+    await until(`(() => {
+      const stats = World.get3D()?.stats();
+      const gl = document.querySelector('#stage-3d-host .w3d-canvas')?.getContext('webgl2');
+      return stats?.ready && stats.drawCalls > 0 && stats.stations.length === 5 &&
+        gl && !gl.isContextLost() && gl.drawingBufferWidth > 0 && gl.drawingBufferHeight > 0;
+    })()`);
   }
   const errors = new Set();
   let lastFetchFailure = '';
@@ -79,18 +100,31 @@ try {
   const routed = "document.querySelector('#screen-game.active') && HarnessPicker.current() === 'fixture' && HarnessPicker.modelForStream(Workstreams.active()) === 'small'";
   await until(routed);
   assert.ok(await js('HarnessPicker.needsProfile(Workstreams.active())'));
-  if (webgl) await until("document.querySelector('#stage-3d-host canvas')");
-  await sleep(1000);
+  await checkFloor();
   const screen = async name => {
     if (!process.env.SWITCHYARD_SCREENSHOTS) return;
     await sleep(500);
     await capture(cdp, process.env.SWITCHYARD_SCREENSHOTS, name);
   };
   await until("document.querySelector('#hq-connection')?.dataset.live==='true'");
-  await sleep(900);
+  console.log('Operations connected with ' + (webgl ? 'WebGL2' : '2D'));
   await screen(webgl?'workspace':'fallback');
   const action = id => click('[data-hq="'+id+'"]');
   const navigate = id => click('#hq-top [data-id="'+id+'"]');
+  // Navigation on the floor must work without a 3D context or a mouse.
+  assert.ok(await js("document.querySelector('#hq-inspector').hidden && document.querySelector('#hq-history').hidden"));
+  await action('roster');
+  assert.ok(await js("document.querySelector('#hq-team .hq-resources').getClientRects().length"));
+  await action('select');
+  await until("document.querySelector('#hq-inspector:not([hidden]) .hq-profile')");
+  await js("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");
+  assert.ok(await js("document.querySelector('#hq-inspector').hidden"));
+  await action('activity');
+  assert.ok(await js("!document.querySelector('#hq-history').hidden"));
+  await action('activity');
+  await action('issues');
+  await until("document.querySelector('#hq-inspector:not([hidden])')?.innerText.includes('Agent holds')");
+  await action('dismiss');
   await action('limits');
   await until("document.querySelector('#hq-modal[open]')?.innerText.includes('Rolling weighted tokens')");
   await action('close');
@@ -102,6 +136,7 @@ try {
   await action('confirmResume');
   await until("!document.querySelector('#hq-modal[open]') && !document.querySelector('[data-hq=resume]')");
   await navigate('Missions');
+  const coveredFrames = webgl && await js('World.renderStats().frames');
   await action('draft');
   await until("Array.from(document.querySelectorAll('dialog[open]')).some(d=>d.innerText.includes('Isolated workers are off'))");
   await js("document.querySelector('dialog[open]').close()");
@@ -133,13 +168,40 @@ try {
   await action('import');
   await js(`{
     const transfer = new DataTransfer();
-    const sample = [{title:'Second item',url:'https://example.org/second',seen:new Date().toISOString().slice(0,10)}];
+    const today = new Date().toISOString().slice(0,10);
+    const sample = [{title:'Second item',url:'https://example.org/second',seen:today,
+      ask:10,comp:'https://example.org/sold',soldAt:today,sold:20,quality:'limited',notes:'Matching condition and size.'}];
     transfer.items.add(new File([JSON.stringify(sample)],'test.json',{type:'application/json'}));
     document.querySelector('#hq-modal input[name=file]').files = transfer.files;
   }`);
   await click('#hq-modal form button');
   await until("document.querySelectorAll('#hq-page [data-hq=listing]').length===2");
-  await navigate('Operations');
+  await click('[data-hq=trial-filter][data-id=sources]');
+  assert.equal(await js("document.querySelectorAll('#hq-page [data-hq=listing]').length"),1);
+  await click('[data-hq=trial-filter][data-id=costs]');
+  await action('costs');
+  await js(`{
+    const f=document.querySelector('#hq-modal form');
+    for (const [k,v] of Object.entries({feesPct:10,fixedFee:0.4,returnsPct:5,shipping:3,note:'Synthetic paper comparison.'})) f.elements[k].value=v;
+    f.elements.confirmed.click();
+  }`);
+  assert.equal(await js("document.querySelector('[data-preview]').textContent"),'$3.60');
+  await click('#hq-modal form button');
+  await until("!document.querySelector('#hq-modal[open]') && document.querySelector('#hq-page .paper-row')?.innerText.includes('Estimated')");
+  await action('listing');
+  assert.ok(await js("document.querySelector('#hq-modal [data-hq=verify]') && document.querySelector('#hq-modal').innerText.includes('Synthetic paper comparison.')"));
+  await action('close');
+  await click('[data-hq=trial-filter][data-id=ranked]');
+  assert.equal(await js("document.querySelectorAll('#hq-page [data-hq=listing]').length"),0);
+  await click('[data-hq=trial-filter][data-id=all]');
+  if (webgl) assert.equal(await js('World.renderStats().frames'), coveredFrames, 'Hidden floor kept drawing');
+  await action('research');
+  await until("document.body.classList.contains('hq-chat')");
+  const draft=await js("document.querySelector('#chat-input').value");
+  assert.ok(draft.includes('https://example.org/item') && !draft.includes('/second'));
+  await js("document.querySelector('#chat-input').value=''");
+  await click('#topbar .hq-back');
+  if (webgl) await until('World.renderStats().frames > ' + coveredFrames);
   await click('#hq-team [data-hq=chat]');
   await until("document.body.classList.contains('hq-chat')");
   await click('#topbar .hq-back');
@@ -148,15 +210,18 @@ try {
     await cdp.send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
     await sleep(200);
     assert.ok(await js("document.querySelector('#screen-game').scrollWidth<=document.querySelector('#screen-game').clientWidth+1"));
+    assert.ok(await js("document.querySelector('#stage-wrap').clientWidth>=document.querySelector('#screen-game').clientWidth*.9"));
+    assert.ok(await js("document.querySelector('#hq-strip').scrollWidth<=document.querySelector('#hq-strip').clientWidth+1"));
     if(width===390) await screen('mobile');
   }
   await js("window.__beforeResume = true");
+  console.log('Reloading the workspace to check resume');
   await loadDocument(cdp);
   await until('!window.__beforeResume && ' + routed);
   await until("document.querySelector('#hq-connection')?.dataset.live==='true'");
+  await checkFloor();
   await navigate('Finance');
   await until("document.querySelectorAll('#hq-page [data-hq=listing]').length===2");
-  if (webgl) await until("document.querySelector('#stage-3d-host canvas')");
   assert.deepEqual([...errors], []);
   console.log('Switchyard setup, operations, team, paper trial and resume passed.');
 } finally {

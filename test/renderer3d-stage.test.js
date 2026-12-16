@@ -614,6 +614,43 @@ test('Foundry keeps every saved backdrop selectable and provides a 2D floor', as
   }
 });
 
+test('Follow tracks a placed selection and falls back to the current conversation', async () => {
+  const { followSubject } = await importLocal('frontend/renderer3d/world3d.js');
+  const bodies = new Map([['lead', {}], ['print', {}], ['supply', {}]]);
+  assert.equal(followSubject(bodies, 'print', 'lead'), 'print');
+  assert.equal(followSubject(bodies, 'supply', 'lead'), 'supply');
+  bodies.delete('supply');
+  assert.equal(followSubject(bodies, 'supply', 'print'), 'print');
+  assert.equal(followSubject(bodies, 'supply', 'missing'), 'lead');
+  bodies.clear();
+  assert.equal(followSubject(bodies, 'print', 'lead'), undefined);
+});
+
+test('Camera fits the projected warehouse, including the team rail and narrow screens', async () => {
+  const THREE = await importLocal('frontend/vendor/three/three.module.min.js');
+  const { planFoundry } = await importLocal('frontend/renderer3d/foundry-3d.js');
+  const { floorFraming } = await importLocal('frontend/renderer3d/world3d.js');
+  for (const [width, depth] of [[18, 11], [16, 34], [42, 14]]) {
+    const { bounds: b } = planFoundry({ width, depth, centerX: 12, centerZ: 8.5 });
+    for (const [w, h] of [[1440, 736], [960, 510], [390, 680]]) for (const top of [true, false]) {
+      const fit = floorFraming(b, w, h, 38, top, true);
+      const camera = new THREE.PerspectiveCamera(38, w/h, .1, 450);
+      const target = new THREE.Vector3(fit.x, 0, fit.z);
+      camera.position.setFromSphericalCoords(fit.radius, fit.phi, fit.theta).add(target);
+      camera.lookAt(target);
+      camera.updateMatrixWorld();
+      const xs = [];
+      for (const x of [b.minX, b.maxX]) for (const y of [-1.35, 2.1]) for (const z of [b.minZ, b.maxZ]) {
+        const p = new THREE.Vector3(x, y, z).project(camera);
+        const px = (1 + p.x) * w/2, py = (1 - p.y) * h/2;
+        assert.ok(px >= (w > 760 ? 78 : 4) && px <= w && py >= 59 && py <= h - (w > 760 ? 33 : 61));
+        xs.push(px);
+      }
+      if (width === 18 && !top && w === 1440) assert.ok(Math.max(...xs) - Math.min(...xs) > w * .7);
+    }
+  }
+});
+
 test('Five workstations stay outside the editable floor, share draws, pick by lane and dispose', async () => {
   const THREE = await importLocal('frontend/vendor/three/three.module.min.js');
   const { createFoundry } = await importLocal('frontend/renderer3d/foundry-3d.js');
@@ -621,7 +658,7 @@ test('Five workstations stay outside the editable floor, share draws, pick by la
     { id: 'a1', lane: 'marketing', status: 'blocked' },
     { id: 'a2', lane: 'marketing', status: 'running' },
   ] };
-  for (const [width, depth, cosmetics] of [[18, 11, []], [16, 34, ['equipment','lights','floor']]]) {
+  for (const [width, depth, cosmetics] of [[18, 11, []], [16, 34, ['equipment','lights','floor']], [42, 14, []]]) {
     const b = Object.freeze({ centerX: 7, centerZ: -8, width, depth });
     const hq = createFoundry(THREE, b, cosmetics);
     const stats = countVisibleDrawCalls(hq.group);
@@ -640,8 +677,15 @@ test('Five workstations stay outside the editable floor, share draws, pick by la
     assert.equal(market.agent.id, 'a1');
     assert.equal(market.status, 'blocked');
     assert.equal(hq.bays[0].agent, null);
+    const ordinary = market.edge;
+    hq.update(roster, 120, true, market.id);
+    assert.notEqual(market.edge, ordinary);
+    assert.equal(market.status, 'blocked', 'Hover never changes work status');
+    hq.update(roster, 140, true);
+    assert.equal(market.edge, ordinary);
     const selected = { ...roster, selectedId: 'a2' };
     hq.update(selected, 500, true);
+    assert.notEqual(market.edge, ordinary);
     const buffer = hq.group.getObjectByName('foundry-signals').instanceColor;
     const version = buffer.version;
     hq.update(selected, 960, true);
