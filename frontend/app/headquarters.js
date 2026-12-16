@@ -49,7 +49,11 @@
   let team=[], current=null, timer, due, pending=false, again=false, lastBiz=0, toastTimer, entered=false, generation=0;
   let panel=null, panelOpener, expanded=false, logOpen=false;
   const data=()=>({agents:team.map(({id,name,lane,status,action,reason})=>({id,name,lane,status:stale||!ops?'unknown':status,action,reason})),selectedId,cosmetics:business?.cosmetics||[]});
-  window.SwitchyardHQ={current:()=>current,refresh:()=>refresh(true)};
+  window.SwitchyardHQ={
+    current:()=>current,
+    refresh:()=>refresh(true),
+    floorHidden:()=>page!=='Operations' && document.body.classList.contains('hq-on'),
+  };
   function notice(message){
     const box=$('#hq-notice');
     box.textContent=message;box.hidden=false;clearTimeout(toastTimer);

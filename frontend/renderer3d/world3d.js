@@ -259,7 +259,14 @@ function createWorldRenderer3D() {
     cosmetics = Array.isArray(detail.cosmetics) ? [...detail.cosmetics].sort() : [];
     syncFoundry();
     // Refresh the DOM immediately, even if the desktop is throttling WebGL.
-    if (lastSnapshot && camera) updateOverlays(lastSnapshot);
+    if (lastSnapshot && camera && !floorHidden()) updateOverlays(lastSnapshot);
+  }
+
+  // Full-page HQ views cover the floor. Keep the simulation and camera in
+  // sync, but avoid submitting invisible frames or projecting their labels.
+  // Build mode reparents the same canvas into its own visible viewport.
+  function floorHidden() {
+    return !buildMode && window.SwitchyardHQ?.floorHidden?.();
   }
 
   // The app owns navigation. Unbound agents and older shells keep their
@@ -1284,8 +1291,11 @@ function createWorldRenderer3D() {
     };
   }
 
-  function renderFrameNow() {
+  function renderFrameNow({ capture = false } = {}) {
     if (!mounted || !renderer || !scene || !camera || contextLost) return;
+    // View changes also trigger direct draws (e.g. reapplying the backdrop).
+    // Only an explicit still capture needs pixels from a covered floor.
+    if (!capture && floorHidden()) return;
     if (skySurface && spaceBackdrop) {
       const sky = typeof SpaceBG !== 'undefined' ? SpaceBG : null;
       const panX = Math.round((currentBounds.centerX - camTarget.x) * 24);
@@ -1629,7 +1639,7 @@ function createWorldRenderer3D() {
     foundry?.update(operations, nowMs, reducedMotion, hoveredLane);
     // 7. Render frame + projected DOM telemetry overlays
     renderFrameNow();
-    updateOverlays(snapshot);
+    if (!floorHidden()) updateOverlays(snapshot);
   }
 
   function updateOverlays(snapshot) {
@@ -1955,7 +1965,7 @@ function createWorldRenderer3D() {
   function renderStill(maxPx) {
     if (!mounted || !glCanvas || !renderer || contextLost) return null;
     applyCameraImmediately();
-    renderFrameNow();
+    renderFrameNow({ capture: true });
 
     const cap = clamp(Number(maxPx) || 1600, 320, 2400);
     const srcW = glCanvas.width || viewW;
