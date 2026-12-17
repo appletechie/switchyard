@@ -8,6 +8,9 @@ const { createBusiness } = require('../sidecar/business');
 const { withReports, sourceReceipts } = require('../sidecar/operations-reports');
 const { loadEnvelope, toEnvelope } = require('../sidecar/cron-store');
 const { targets } = require('../sidecar/paper-research');
+const { entryUntrusted } = require('../sidecar/run-origin');
+const { postTaintBoundary } = require('../sidecar/taint');
+const NightResearch = require('../sidecar/nightshift-research');
 const now = Date.UTC(2026, 9, 11, 12);
 const row = { title:'Box',url:'https://shop.example.org/item',ask:10,seen:'2026-10-10',
   sold:25,comp:'https://sale.example.org/box',soldAt:'2026-10-08',notes:'Matched edition',quality:'limited' };
@@ -52,6 +55,58 @@ function fixture(t) {
   return f;
 }
 const confirm = {runId:'one',checked:true,review:'Verified price and region against original source.'};
+test('assigned listings keep the untrusted entry boundary under Full Access for manual and scheduled runs',async t=>{
+  for(const trigger of ['manual','schedule']){
+    const f=fixture(t);
+    await f.assign();
+    const run=await f.app.prepareRoutine({...opts,trigger,untrustedEntry:false});
+    const policy={surface:run.surface,taintedBy:run.initialTaint,fullAccess:true,untrustedEntry:entryUntrusted(run)};
+    assert.equal(postTaintBoundary({name:'shell.exec'},policy).allow,false);
+    assert.equal(postTaintBoundary({name:'web_fetch',capability:'web'},policy).allow,true);
+    // The assignment is single-use. A later format-only run keeps its original authority.
+    assert.equal(entryUntrusted(await f.app.prepareRoutine(opts)),false);
+    const inherited=await f.app.prepareRoutine({...opts,untrustedEntry:true,initialTaint:'upstream'});
+    assert.equal(entryUntrusted(inherited),true);
+    assert.equal(inherited.initialTaint,'upstream');
+  }
+});
+
+test('Night Shift recognizes changed evidence for the same URL across trials without replaying identical reviews',async t=>{
+  const f=fixture(t);
+  await f.post();
+  const quest={id:'margin',domain:'research',title:'Rank by margin',
+    contract:{type:'artifact',key:'ranked_opportunity_shortlist.md'}};
+  const consumed=[];
+  const admit=()=>NightResearch.admit({kind:'quest',ref:quest.id},[quest],f.app.researchSignal,consumed);
+  async function review(values){
+    await f.post('start',{rows:[{...row,fees:3,shipping:4,returns:1,...values}]});
+    assert.equal(f.app.researchSignal(),'');
+    const id=f.b.trial.rows[0].id;
+    await f.post('review',{id});
+    return id;
+  }
+  const id=await review({});
+  assert.equal(f.b.trial.rows[0].net,700);
+  const first=admit();
+  assert.equal(first.ok,true);
+  consumed.push(first.researchKey);
+  await f.post('outcome',{id,outcome:30});
+  f.start();
+  assert.equal(admit().ok,false);
+  f.now=f.b.trial.end;
+  await review({});
+  assert.equal(admit().ok,false);
+  f.now=f.b.trial.end;
+  assert.equal(await review({sold:33,seen:'2026-11-06'}),id);
+  assert.equal(f.b.trial.rows[0].net,1500);
+  const next=admit();
+  assert.equal(next.ok,true);
+  assert.notEqual(next.researchKey,first.researchKey);
+  consumed.push(next.researchKey);
+  assert.equal(admit().ok,false);
+  assert.equal(f.app.researchSignal({includePaper:false}),'');
+});
+
 test('one local dispatch delivers typed proposals through a denied file write. Acceptance survives restart without ranking or spending',async t=>{
   const f=fixture(t);
   await f.assign();

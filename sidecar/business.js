@@ -134,6 +134,11 @@ function view(s,now,finance,verified){
     trial,archives:s.trials.map(t=>({start:t.start,end:t.end,ranks:rank(t.rows)})),
     finance:{...finance,reconciledAt:confirmed?s.confirmation.at:null,realized:confirmed?finance.recordedNet:null}};
 }
+// The URL-derived ID identifies the listing, not its observed prices or costs.
+// Keep trial timestamps, review clicks and hypothetical outcomes out of the evidence.
+function paperObservation({id:listing,title,quality,seen,soldAt,ask,sold,fees,shipping,returns}){
+  return {listing,title,quality,seen,soldAt,ask,sold,fees,shipping,returns};
+}
 function createBusiness({root,operations,roster,readBody,respond,clock=Date.now,routines=()=>[],workerSelected=()=>false}){
   const store=makeDurableJsonStore({fs,path,fileFor:()=>path.join(root,'_switchyard.business.json')});
   const eligible=()=>PaperResearch.routines(routines(),workerSelected).filter(j=>roster.has(j.agentId));
@@ -168,9 +173,9 @@ function createBusiness({root,operations,roster,readBody,respond,clock=Date.now,
       department:p.lane,sourceLabels:p.receipt.sourceLabels||[p.receipt.label].filter(Boolean),review:p.receipt.review
     }));
     const paper=(!includePaper?[]:s.trial?.rows||[]).filter(r=>r.reviewed||items.some(x=>x.listing===r.id)).map(r=>{
-      const {id:listing,title,quality,seen,soldAt,ask,sold,fees,shipping,returns,net,missing,reviewed}=describe(r);
-      const sourceLabels=items.filter(x=>x.listing===listing).flatMap(x=>x.fields.map(v=>v.source));
-      return {listing,title,quality,seen,soldAt,ask,sold,fees,shipping,returns,net,missing,reviewed:!!reviewed,sourceLabels};
+      const {net,missing}=describe(r);
+      const sourceLabels=items.filter(x=>x.listing===r.id).flatMap(x=>x.fields.map(v=>v.source));
+      return {...paperObservation(r),net,missing,reviewed:!!r.reviewed,sourceLabels};
     });
     return JSON.stringify({findings,paper});
   };
@@ -179,7 +184,7 @@ function createBusiness({root,operations,roster,readBody,respond,clock=Date.now,
     const receipts=s.plans.filter(p=>p.receipt).map(p=>p.receipt.proof);
     if(includePaper && s.trial)receipts.push(
       ...(s.trial.reviews||[]).map(r=>r.fields),
-      ...s.trial.rows.filter(r=>r.reviewed).map(r=>r.id));
+      ...s.trial.rows.filter(r=>r.reviewed).map(r=>hash([paperObservation(r),r.comp])).sort());
     return receipts.length?hash(receipts):'';
   };
   // Only a real entry fire can consume the operator's one-shot selection.
@@ -206,7 +211,9 @@ function createBusiness({root,operations,roster,readBody,respond,clock=Date.now,
     });
     // Existing general specialist research receives a reply format only.
     if(!prompt&&!/research and drafts only/i.test(job.prompt))return o;
-    return {...o,initialTaint:prompt?'operator-selected listing data':o.initialTaint,
+    // The operator selected the listing, but third parties supplied its contents.
+    // Preserve the entry boundary even under Full Access or station bypass.
+    return {...o,...(prompt?{initialTaint:'operator-selected listing data',untrustedEntry:true}:{}),
       messages:[{role:'user',content:prompt||compose(PaperResearch.instructions())}]};
   };
   business.dropAgent=agentId=>store.update('hq',current=>{
