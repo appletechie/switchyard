@@ -255,6 +255,8 @@ function makeRunExecutionState(options) {
     const at = Number.isFinite(Number(atMs)) ? Number(atMs) : Number(injectedNow()) || 0;
     if (name === 'agent.tool_call' && payload && payload.callId && toolTrace.length < 200) {
       const rec = { callId: String(payload.callId), name: String(payload.name || 'unknown'), startedAt: at };
+      if (Number.isSafeInteger(payload.duplicatesSuppressed) && payload.duplicatesSuppressed > 0)
+        rec.duplicatesSuppressed = payload.duplicatesSuppressed;
       toolTrace.push(rec);
       toolTraceById.set(rec.callId, rec);
     } else if (name === 'agent.tool_result' && payload && payload.callId) {

@@ -157,7 +157,12 @@ for(const runtime of ['codex','claude-code']) test(runtime+' worker IPC forwards
   const socketPath=path.join(tmp(t),'worker.sock');
   const job={runtime,prompt:'The approved prompt.',model:'exact'};
   let calls=0;
+  const homes=[];
   const server=serve(socketPath,async (spec,options)=>{
+    assert.equal(options.env.TMPDIR,options.cwd);
+    assert.equal(options.env.CLAUDE_CODE_TMPDIR,options.cwd);
+    homes.push(options.cwd);
+    fs.writeFileSync(path.join(options.env.TMPDIR,'test-only'),'isolated');
     assert.doesNotMatch(JSON.stringify([spec,options.env]),/SECRET/);
     const url=runtime==='codex'?spec.args.find(x=>x.includes('base_url')).split('"')[1]+'/responses'
       :options.env.ANTHROPIC_BASE_URL+'/v1/messages';
@@ -174,8 +179,13 @@ for(const runtime of ['codex','claude-code']) test(runtime+' worker IPC forwards
     assert.doesNotMatch(init.body,/Ignore|SECRET/);
     return new Response('mock SSE bytes',{headers:{'content-type':'text/event-stream'}});
   };
-  assert.equal((await exchange(job,'SECRET',{socketPath,send,signal:AbortSignal.timeout(5000)})).text,'draft');
-  assert.equal(calls,1);
+  // A second job must work immediately, even before the old socket closes.
+  for(let i=0;i<2;i++){
+    assert.equal((await exchange(job,'SECRET',{socketPath,send,signal:AbortSignal.timeout(5000)})).text,'draft');
+    assert(!fs.existsSync(homes[i]),'the result arrived before cleanup');
+  }
+  assert.equal(new Set(homes).size,2);
+  assert.equal(calls,2);
   assert.throws(()=>launchSpec({...job,model:'--flag'},'http://localhost'));
 });
 

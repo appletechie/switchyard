@@ -16,7 +16,7 @@
    runOnce fire — lives ONLY in sidecar/index.js + sidecar/nightshift-driver.js.
 
    THE PERSISTED DRIVER STATE (one small workspaces JSON, so a restart resumes mid-night, not resets):
-     { v, day, beatsUsedToday, lastBeatAt }
+     { v, day, beatsUsedToday, lastBeatAt, haltedAt, researchKeys? }
    day = the LOCAL calendar-day the counter belongs to (localday.js — the host injects the machine's timezone; an
    unconfigured process is UTC); a new day rolls beatsUsedToday to 0. v1 states were stamped with the UTC bucket and
    are re-keyed on load (see normalize) so the switch neither refills nor double-spends a leash.
@@ -57,6 +57,9 @@
       if (Number.isFinite(raw.day)) s.day = Math.floor(raw.day);
       if (Number.isFinite(raw.beatsUsedToday) && raw.beatsUsedToday >= 0) s.beatsUsedToday = Math.floor(raw.beatsUsedToday);
       if (Number.isFinite(raw.lastBeatAt) && raw.lastBeatAt >= 0) s.lastBeatAt = Math.floor(raw.lastBeatAt);
+      if (Array.isArray(raw.researchKeys)) {
+        s.researchKeys = raw.researchKeys.slice(-64).filter(k => typeof k === 'string' && /^[a-f0-9]{64}$/.test(k));
+      }
       if (Number.isFinite(raw.haltedAt) && raw.haltedAt >= 0) s.haltedAt = Math.floor(raw.haltedAt);   // NS E-STOP durable halt
       // v1 → v2 RE-KEY: a v1 `day` is a UTC bucket. When the newest beat belongs to that bucket, its LOCAL day is
       // the honest key for the counter (those beats happened on that local day) — so the upgrade neither refills
@@ -74,7 +77,7 @@
     const s = normalize(state, now);
     const d = dayOf(now);
     if (s.day === d) return s;
-    return { v: STATE_VERSION, day: d, beatsUsedToday: 0, lastBeatAt: s.lastBeatAt, haltedAt: s.haltedAt };   // keep lastBeatAt (cadence spans midnight) + halt (E-STOP is not a daily thing)
+    return { ...s, day: d, beatsUsedToday: 0 };
   }
 
   // remaining leash beats today, AFTER a day-roll. cap comes from the posture's leashPerDay (server copy). A
@@ -133,9 +136,10 @@
 
   // recordBeat — after a beat FIRES, return a NEW state with the leash counter incremented + lastBeatAt stamped
   // (day-rolled first, so a beat that fires across midnight counts against the NEW day). Pure; input not mutated.
-  function recordBeat(state, now) {
+  function recordBeat(state, now, researchKey) {
     const s = rollDay(state, now);
-    return { v: STATE_VERSION, day: s.day, beatsUsedToday: (s.beatsUsedToday || 0) + 1, lastBeatAt: Number.isFinite(now) ? Math.floor(now) : (s.lastBeatAt || 0), haltedAt: s.haltedAt };
+    if (researchKey) s.researchKeys = (s.researchKeys || []).concat(researchKey).slice(-64);
+    return { ...s, beatsUsedToday: s.beatsUsedToday + 1, lastBeatAt: Number.isFinite(now) ? Math.floor(now) : s.lastBeatAt };
   }
 
   // ---- NS E-STOP durable halt. engageHalt stamps the halt instant on the state; clearHalt lifts it. Both are
@@ -155,7 +159,7 @@
     if (!obj || typeof obj !== 'object') return normalize(null, now);
     return normalize(obj, now);
   }
-  function toEnvelope(state, now) { const s = normalize(state, now); return { v: STATE_VERSION, day: s.day, beatsUsedToday: s.beatsUsedToday, lastBeatAt: s.lastBeatAt, haltedAt: s.haltedAt }; }
+  function toEnvelope(state, now) { return normalize(state, now); }
 
   return {
     fresh, normalize, rollDay, beatsLeft, isAway, decide, recordBeat, engageHalt, clearHalt, isHalted, loadEnvelope, toEnvelope, dayOf,

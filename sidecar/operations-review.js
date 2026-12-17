@@ -112,4 +112,26 @@ function inputFor(job, src, id, count, scrub, now = Date.now()) {
   return 'Recorded ' + stamp + '\n' + clean.slice(0, cap) + (clean.length > cap ? '\n[truncated]' : '');
 }
 
-module.exports = { summarize, isReview, inputFor };
+// A held local operator review can still leave a bounded receipt. The ledger
+// accepts a shallow set of primitives. Never copy the prompt, upstream text,
+// titles or free-form errors into it, or mark the routine itself as delivered.
+function briefReceipt(job, jobs, review) {
+  if (!isReview(job) || job.runsLine || !review) return {};
+  const sources = Array.isArray(job.contextFrom) ? job.contextFrom : [];
+  let missing = 0, oldest = null;
+  for (const id of sources) {
+    const src = jobs.find(j => j?.id === id);
+    const at = Date.parse(src?.lastRunAt);
+    const content = String(src?.lastOutput || '').trim();
+    if (src?.lastStatus !== 'ok' || !Number.isFinite(at) || at > review.through ||
+        !content || content === '[SILENT]' || review.through - at > 7 * 86400000) missing++;
+    else oldest = oldest == null ? at : Math.min(oldest, at);
+  }
+  return {
+    briefRuns: review.runs, briefSucceeded: review.succeeded, briefLimited: review.sampleLimited,
+    briefCalls: review.calls, briefFailures: review.failedCalls, briefLoops: review.pausedLoops,
+    briefSources: sources.length, briefMissing: missing, briefOldest: oldest
+  };
+}
+
+module.exports = { summarize, isReview, inputFor, briefReceipt };

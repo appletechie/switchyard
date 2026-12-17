@@ -62,6 +62,10 @@ const LABELS = {
   'present': 'Waiting for inactivity', 'leash': 'Daily cycle limit reached',
   'cooldown': 'Between cycles', 'concurrency': 'Agent already working', 'in-flight': 'Cycle in progress',
   'awaiting-verdict': 'Workshop decision pending', 'unattended-rail': 'Rolling token limit reached',
+  'research-evidence': 'Waiting for new research evidence',
+  'concurrency-cap': 'Waiting for a free slot', 'no-capability': 'Missing capability',
+  'paused': 'Routine paused', 'stale-fast-forward': 'Missed scheduled time',
+  'lease-reclaim': 'Expired run lease', 'schedule': 'Scheduled attempt',
   'window-reserve': 'Provider usage reserve', 'readiness': 'More context needed',
   'routing-held': 'Routing needs review', 'budget': 'Spending limit reached',
   'spend-unknown': 'Spend history unavailable', 'no-provider': 'Provider unavailable',
@@ -86,12 +90,17 @@ function describeNight(n, gates, rail, now) {
   if (n.inFlight) add('in-flight');
   if (gates.busy) add('concurrency');
   if (gates.applies && rail.liftsAt > now) add('unattended-rail', rail.liftsAt, 'Weighted usage over the last 24 hours. This is separate from the daily cycle count.');
-  if (gates.window) add('window-reserve', gates.window.resetsAt);
+  if (gates.window) {
+    const w = gates.window;
+    add('window-reserve', w.resetsAt, Number.isFinite(w.usedPct)
+      ? [text(w.provider), text(w.window), w.usedPct + '% used at the last reading'].filter(Boolean).join(' · ') : '');
+  }
   if (gates.waiting) add('awaiting-verdict', null, gates.waiting);
   if (gates.routing) add('routing-held');
   if (gates.spend) add(gates.spend);
   if (gates.missingProvider) add('no-provider');
   if (n.readiness && n.readiness.tier !== 'hot') add('readiness');
+  if (n.researchHold) add('research-evidence', null, n.researchHold);
   if (n.binding) add(n.binding, n.hold?.why?.liftsAt || n.hold?.why?.resetsAt, n.waitingOn?.title);
   // This is eligibility if no other work starts, never a promise of a run.
   const earliest = n.active && !constraints.some(c => !c.until) ? Math.max(now, ...constraints.map(c => c.until)) : null;
@@ -150,34 +159,116 @@ function runEvent(row, report) {
   const source = row.cronJobId || report ? 'routine' : /^nightshift-/.test(row.streamId) ? 'nightshift'
     : /^loop-/.test(row.streamId) ? 'loop' : text(row.surface, 32) || 'run';
   const status = report || findings(row, row.deliveryText, row.outcome);
+  const duplicates = array(row.toolTrace).filter(t => Number.isSafeInteger(t?.duplicatesSuppressed) && t.duplicatesSuppressed > 0);
+  const suppressed = duplicates.reduce((n, t) => n + t.duplicatesSuppressed, 0);
   // Do not echo a prompt (run.title), answer, raw command or transcript here.
   const title = report?.title || text(row.deliverable?.title) ||
     (source === 'nightshift' ? 'Night Shift' : source === 'loop' ? 'Goal loop' : source === 'routine' ? 'Scheduled routine' : 'Agent run');
   return {
     id: 'run:' + row.runId, kind: 'run', at: timestamp(row.endedAt || row.ts), startedAt: timestamp(row.startedAt),
     runId: text(row.runId), agentId: text(row.agentId), streamId: text(row.streamId, 180),
+    ...(source === 'routine' ? { jobId: text(row.cronJobId || report?.jobId) } : {}),
     source, title, detail: status.summary, execution: text(report?.execution || row.outcome, 32),
     result: status.result, evidence: status.evidence, blockers: status.blockers,
     guidance: report?.agentId === (row.agentId || 'agent') ? report.guidance : [],
+    ...(suppressed ? { suppressed, malformedRepeat: duplicates.some(t => t.summary === 'invalid-arguments') } : {}),
     ...runtime(row)
   };
 }
 
-function decisionEvent(e) {
-  const code = e.binding || e.reason;
-  const label = LABELS[code] || ({
-    'duplicate-backlog': 'Duplicate work skipped', 'duplicate-veto': 'Duplicate work reviewed',
-    'approved': 'Workshop result accepted', 'denied': 'Workshop result declined',
-    'built': 'Workshop output ready', 'delivered': 'Output delivered'
-  })[code] || (e.kind === 'act' ? 'Cycle started' : 'Automation decision');
-  return {
-    id: [e.source, e.ts, e.kind, code, e.runId || e.jobId || ''].join(':'),
-    at: e.ts, kind: 'decision', agentId: text(e.agentId), runId: text(e.runId), source: text(e.source),
-    title: label, detail: text(e.detail?.waitingOn || e.detail?.title),
-    execution: e.binding ? 'held' : e.detail?.delivered === false ? 'skipped' : 'recorded',
-    result: e.binding && !['present', 'cooldown', 'in-flight', 'concurrency', 'posture'].includes(e.binding)
-      ? 'blocked' : 'unverified', evidence: []
-  };
+function cause(binding) {
+  return Object.hasOwn(LABELS, binding) ? LABELS[binding] : 'Automation hold';
+}
+
+function routineStatus(jobs, decisions) {
+  const previous = new Map();
+  for (const d of decisions) {
+    if (d.source !== 'cron' || !d.jobId || !['fire','skip','defer'].includes(d.kind)) continue;
+    if (!previous.has(d.jobId) || previous.get(d.jobId).ts < d.ts) previous.set(d.jobId, d);
+  }
+  return jobs.map(j => {
+    const last = previous.get(j.id);
+    const runAt = timestamp(j.lastRunAt);
+    const holdAt = timestamp(j.lastHold?.at);
+    const deliveredAt = timestamp(j.lastDeliveryOk === true ? j.lastDeliveryAt : j.lastSuccessfulDeliveryAt);
+    let attempt = runAt ? { at: runAt, execution: text(j.lastOutcome || j.lastStatus, 30) || 'unknown' } : null;
+    if (holdAt && holdAt >= runAt) {
+      attempt = { at: holdAt, execution: j.schedule?.kind === 'once' ? 'held' : 'skipped', reason: cause(j.lastHold.binding) };
+    }
+    if (last && last.ts >= (attempt?.at || 0)) {
+      if (last.kind !== 'fire') {
+        attempt = { at: last.ts, execution: last.kind === 'defer' ? 'deferred' :
+          j.schedule?.kind === 'once' && j.lastHold ? 'held' : 'skipped', reason: cause(last.binding) };
+      } else if (last.runId !== j.lastRunId) {
+        attempt = { at: last.ts, execution: 'started' };
+      }
+    }
+    return { id: text(j.id), title: text(j.name), agentId: text(j.agentId || 'agent'), attempt, deliveredAt,
+      deliveryFailed: j.lastDeliveryOk === false, nextAt: timestamp(j.nextFireAt) };
+  });
+}
+
+// The ledger's binding identifies the mechanism for *every* decision. A
+// successful scheduled or manual fire has one too. Only negative decisions
+// indicate a wait, and an expired wait belongs in history, not current issues.
+function decisionEvents(decisions, constraints, routines, now, unknown) {
+  const events = [], groups = new Map(), released = new Set();
+  const jobs = new Map(routines.map(r => [r.id, r]));
+  for (const e of decisions.slice().sort((a,b) => b.ts - a.ts)) {
+    if (e.ts < now - 86400000 || e.ts > now || !(e.source === 'nightshift' || e.binding)) continue;
+    const code = e.binding || e.reason;
+    const verdict = e.source === 'loop' && e.binding === 'commander';
+    const wait = !verdict && ['skip', 'defer', 'decline'].includes(e.kind);
+    if (e.source === 'nightshift' && e.detail?.phase === 'verdict' && e.runId) released.add(e.runId);
+    if (e.source === 'loop' && e.kind === 'fire' && e.jobId) released.add('loop:' + e.jobId);
+    const job = e.source === 'cron' ? jobs.get(e.jobId) : null;
+    const until = timestamp(e.detail?.resetsAt || e.detail?.liftsAt);
+    const expired = until && until <= now;
+    const constraint = constraints.find(c => c.id === code);
+    const resolved = wait && !!(expired ||
+      (code === 'awaiting-verdict' && released.has(e.detail?.waitingRunId)) ||
+      (e.source === 'loop' && released.has('loop:' + e.jobId)) ||
+      (e.source === 'nightshift' && !unknown && (!constraint || (until && constraint.until !== until))) ||
+      (job?.attempt && job.attempt.at > e.ts && !['skipped','deferred','held'].includes(job.attempt.execution)));
+    const grouped = wait && JSON.stringify([e.source, e.jobId, e.agentId, e.runId, e.kind, code, until, e.detail?.waitingRunId]);
+    if (grouped && groups.has(grouped)) {
+      groups.get(grouped).repeats++;
+      continue;
+    }
+    const label = e.kind === 'fire' ? (code === 'run-now' ? 'Manual start' : e.source === 'loop' ? 'Loop started' : 'Scheduled start')
+      : verdict ? (e.kind === 'earn' ? 'Loop result accepted' : 'Loop result declined')
+      : e.source === 'loop' && e.kind === 'act' ? 'Loop pass recorded'
+      : e.source === 'loop' && code === 'paused' ? 'Loop paused'
+      : wait ? cause(code) : ({
+        'duplicate-backlog': 'Duplicate work skipped', 'duplicate-veto': 'Duplicate work reviewed',
+        'approved': 'Workshop result accepted', 'denied': 'Workshop result declined',
+        'built': 'Workshop output ready', 'delivered': 'Output delivered'
+      })[code] || (e.kind === 'act' ? 'Cycle started' : 'Automation decision');
+    const execution = e.kind === 'fire' ? 'started' : e.kind === 'defer' ? 'deferred'
+      : e.kind === 'skip' || e.detail?.delivered === false ? 'skipped' : wait ? 'held' : 'recorded';
+    const blocked = wait && !resolved && !['present','cooldown','in-flight','concurrency','posture'].includes(code);
+    const event = {
+      id: [e.source, e.ts, e.kind, code, e.runId || e.jobId || ''].join(':'),
+      at: e.ts, kind: 'decision', agentId: text(e.agentId), runId: text(e.runId), source: text(e.source),
+      title: job?.title ? job.title + ' · ' + label : label, detail: text(e.detail?.waitingOn || e.detail?.title),
+      execution, result: blocked ? 'blocked' : 'unverified', evidence: [], resolved,
+      ...(wait ? { repeats: 1, until } : {})
+    };
+    if (grouped) groups.set(grouped, event);
+    events.push(event);
+  }
+  return events;
+}
+
+function savedBrief(decisions) {
+  const entry = decisions.filter(e => e.source === 'cron' && e.kind === 'skip' && count(e.detail?.briefRuns) !== null)
+    .sort((a, b) => b.ts - a.ts)[0];
+  if (!entry) return null;
+  const d = entry.detail;
+  return { at: timestamp(entry.ts), jobId: text(entry.jobId), reason: cause(entry.binding),
+    runs: count(d.briefRuns), succeeded: count(d.briefSucceeded), sampleLimited: d.briefLimited === true,
+    calls: count(d.briefCalls), failedCalls: count(d.briefFailures), pausedLoops: count(d.briefLoops),
+    sources: count(d.briefSources), missing: count(d.briefMissing), oldestAt: timestamp(d.briefOldest) };
 }
 
 function compose(snapshot) {
@@ -192,9 +283,12 @@ function compose(snapshot) {
       events.push({ ...item, kind: 'routine', source: 'routine', detail: item.summary });
     }
   }
-  const timeline = events.concat(decisions.filter(e => e.ts >= now - 86400000 && e.ts <= now &&
-    (e.source === 'nightshift' || e.binding)).map(decisionEvent)).sort(newest).slice(0, 100);
-  const counters = summarize(runs, [], now);
+  const shift = describeNight(night, gates, rail, now);
+  const routines = routineStatus(array(schedule.jobs), decisions);
+  const unknown = ['night','gates','rail'].some(id => unavailable.includes(id));
+  const history = decisionEvents(decisions, shift.constraints, routines, now, unknown);
+  const timeline = events.concat(history).sort(newest).slice(0, 100);
+  const counters = summarize(runs, loops, now);
   const recent = runs.slice(0, counters.sampleLimit);
   const usage = {
     since: counters.since, sampleLimited: counters.sampleLimited, tokens: counters.tokens,
@@ -250,7 +344,17 @@ function compose(snapshot) {
   };
   return {
     schemaVersion: 1, at: now, active, timeline, approvals, workshop: outputs, usage,
-    ...describeNight(night, gates, rail, now), nextWork, reports, quests: goals, health, unavailable,
+    ...shift, nextWork, reports, routines, quests: goals, health, unavailable,
+    localBrief: {
+      succeeded: unavailable.includes('runs') ? null : counters.succeeded,
+      pausedLoops: unavailable.includes('loops') ? null : counters.pausedLoops,
+      blocked: unavailable.includes('schedule') ? null : reports.filter(r => r.result === 'blocked').length,
+      partial: unavailable.includes('schedule') ? null : reports.filter(r => r.result === 'partial').length,
+      verified: unavailable.includes('schedule') ? null : reports.filter(r => r.result === 'verified').length,
+      unverified: unavailable.includes('schedule') ? null : reports.filter(r => r.result === 'unverified').length,
+      oldestAt: timestamp(reports.at(-1)?.at)
+    },
+    savedBrief: savedBrief(decisions),
     queues: array(live.queues).map(q => ({ agentId: text(q.agentId), depth: count(q.depth) })),
     verified: verifiedOutcomes(journey, quests, runs),
     loops: loops.map(l => ({ id: text(l.id), title: text(l.name), agentId: text(l.agentId), state: text(l.state, 32),

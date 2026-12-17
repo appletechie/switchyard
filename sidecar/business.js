@@ -7,6 +7,10 @@ const { LANES, hash, readFinance } = require('./business-finance');
 const { applyTrial, rank, describe, text, invalid, date, DAY } = require('./business-trial');
 const { citation } = require('./operations-reports');
 
+const PaperResearch = require('./paper-research');
+const { scanAssembled } = require('./cron-guard');
+const { history } = require('./research-findings');
+
 const TREES = {
   research:['Trend scan','Source comparison','Niche study'],
   negotiation:['Supplier quotes','Bundle comparison','Volume analysis'],
@@ -44,13 +48,18 @@ function awardOnce(s,key,now,runId){
   if(runId)(s.creditedRuns??={})[hash(runId)]=key;
   earn(s,key,now);
 }
-function accept(s,b,{now,roster,finance,reports,verified,timeline=[]}){
+function accept(s,b,{now,roster,finance,reports,verified,timeline=[],jobs=[]}){
   if(b.rev!==s.rev) throw Object.assign(Error('Workspace changed. Refresh before trying again.'),{status:409});
   const lane=LANES.includes(b.lane)?b.lane:null;
-  if (b.type==='staff'){
+  if (b.type==='assignCheck'){
+    PaperResearch.bind(s,b,PaperResearch.forLane(s,jobs),now);
+  } else if (b.type==='releaseCheck'||b.type==='acceptCheck'){
+    PaperResearch.decide(s,b,reports,now);
+  } else if (b.type==='staff'){
     if(!lane||!roster.has(b.agentId)) invalid('Choose a current team member and department.');
     if(s.plans.some(p=>!p.closed&&p.agentId===b.agentId&&p.lane!==lane))
       invalid('Finish or release the active research desk before moving departments.');
+    if(s.trial?.check?.agentId===b.agentId && lane!=='arbitrage')delete s.trial.check;
     s.staff[b.agentId]=lane;
   } else if(b.type==='train'){
     if(typeof b.tree!=='string'||!Object.hasOwn(TREES,b.tree)) invalid('Choose a skill.');
@@ -79,7 +88,7 @@ function accept(s,b,{now,roster,finance,reports,verified,timeline=[]}){
       const proof=hash(r.evidence.filter(e=>e.kind==='citation').map(e=>e.label).sort());
       const review=text(b.review,280);
       awardOnce(s,proof,now,r.runId);
-      p.receipt={reportId:r.id,proof,review};
+      p.receipt={reportId:r.id,proof,review,sourceLabels:r.evidence.filter(e=>e.kind==='citation').map(e=>e.label)};
     } else if(b.type==='confirmFinding'){
       // CLI transcripts may omit tool events. Never manufacture a successful
       // tool receipt. Attribute the source and relevance check to the operator.
@@ -125,8 +134,14 @@ function view(s,now,finance,verified){
     trial,archives:s.trials.map(t=>({start:t.start,end:t.end,ranks:rank(t.rows)})),
     finance:{...finance,reconciledAt:confirmed?s.confirmation.at:null,realized:confirmed?finance.recordedNet:null}};
 }
-function createBusiness({root,operations,roster,readBody,respond,clock=Date.now}){
+function createBusiness({root,operations,roster,readBody,respond,clock=Date.now,routines=()=>[],workerSelected=()=>false}){
   const store=makeDurableJsonStore({fs,path,fileFor:()=>path.join(root,'_switchyard.business.json')});
+  const eligible=()=>PaperResearch.routines(routines(),workerSelected).filter(j=>roster.has(j.agentId));
+  function readState() {
+    const r=store.readKey('hq');
+    if(!['ok','absent','recovered'].includes(r.status))throw Error('Business data unavailable.');
+    return ensure(r.status==='absent'?undefined:r.value);
+  }
   async function business(req,res){
     try{
       let state,b;
@@ -135,23 +150,72 @@ function createBusiness({root,operations,roster,readBody,respond,clock=Date.now}
         if(!b||typeof b!=='object')invalid('Invalid action.');
       }
       const snapshot=await operations();
-      const verified=snapshot.verified||[], reports=snapshot.reports||[];
+      const verified=snapshot.verified||[], jobs=eligible();
+      const records=history(routines());
+      const reports=[...records,...(snapshot.reports||[])];
       const now=clock(),finance=readFinance(root,now);
       if(b){
-        state=await store.update('hq',current=>accept(ensure(current),b,{now,roster,finance,verified,reports,timeline:snapshot.timeline}));
-      } else {
-        const r=store.readKey('hq');
-        if(!['ok','absent','recovered'].includes(r.status))throw Error('Business data unavailable.');
-        state=ensure(r.status==='absent'?undefined:r.value);
-      }
-      return respond(res,200,view(state,now,finance,verified));
+        state=await store.update('hq',current=>accept(ensure(current),b,{now,roster,finance,verified,reports,jobs,timeline:snapshot.timeline}));
+      } else state=readState();
+      return respond(res,200,{...view(state,now,finance,verified),
+        research:{...PaperResearch.describeCheck(state,PaperResearch.forLane(state,jobs),records,now),history:records.slice(0,100)}});
+
     }catch(e){return respond(res,e.status||503,{error:e.status?e.message:'Business data unavailable. No changes confirmed.'});}
   }
+  business.researchContext=({includePaper=true}={})=>{
+    const s=readState(), items=s.trial?.reviews||[];
+    const findings=s.plans.filter(p=>p.receipt).slice(-10).map(p=>({
+      department:p.lane,sourceLabels:p.receipt.sourceLabels||[p.receipt.label].filter(Boolean),review:p.receipt.review
+    }));
+    const paper=(!includePaper?[]:s.trial?.rows||[]).filter(r=>r.reviewed||items.some(x=>x.listing===r.id)).map(r=>{
+      const {id:listing,title,quality,seen,soldAt,ask,sold,fees,shipping,returns,net,missing,reviewed}=describe(r);
+      const sourceLabels=items.filter(x=>x.listing===listing).flatMap(x=>x.fields.map(v=>v.source));
+      return {listing,title,quality,seen,soldAt,ask,sold,fees,shipping,returns,net,missing,reviewed:!!reviewed,sourceLabels};
+    });
+    return JSON.stringify({findings,paper});
+  };
+  business.researchSignal=({includePaper=true}={})=>{
+    const s=readState();
+    const receipts=s.plans.filter(p=>p.receipt).map(p=>p.receipt.proof);
+    if(includePaper && s.trial)receipts.push(
+      ...(s.trial.reviews||[]).map(r=>r.fields),
+      ...s.trial.rows.filter(r=>r.reviewed).map(r=>r.id));
+    return receipts.length?hash(receipts):'';
+  };
+  // Only a real entry fire can consume the operator's one-shot selection.
+  // Save its run ID before dispatch. A restart cannot reuse that selection.
+  business.prepareRoutine=async o=>{
+    if(!o.cronJobId||!o.runId||o.streamId!=='cron-'+o.runId||!['manual','schedule'].includes(o.trigger)||
+      o.surface!=='autonomous'||o.messages?.length!==1||o.messages[0].role!=='user')return o;
+    const job=eligible().find(j=>j.id===o.cronJobId&&j.agentId===o.agentId);
+    if(!job)return o;
+    const compose=input=>{
+      const scan=scanAssembled(o.messages[0].content+'\n\n'+input,{hasInjectedData:true});
+      if(!scan.ok)throw Error(scan.error);
+      return scan.cleaned;
+    };
+    let prompt;
+    await store.update('hq',current=>{
+      const t=current?.trial,c=t?.check;
+      if(!c||c.jobId!==job.id||c.runId||!PaperResearch.available(t,PaperResearch.forLane(current,eligible()),clock()))return;
+      ensure(current);
+      prompt=compose(PaperResearch.instructions(t,c));
+      c.runId=o.runId;
+      current.rev++;
+      return current;
+    });
+    // Existing general specialist research receives a reply format only.
+    if(!prompt&&!/research and drafts only/i.test(job.prompt))return o;
+    return {...o,initialTaint:prompt?'operator-selected listing data':o.initialTaint,
+      messages:[{role:'user',content:prompt||compose(PaperResearch.instructions())}]};
+  };
   business.dropAgent=agentId=>store.update('hq',current=>{
     if(!current)return;
     const s=ensure(current);
     const open=s.plans.filter(p=>p.agentId===agentId&&!p.closed);
-    if(!open.length&&!Object.hasOwn(s.staff,agentId))return;
+    const cancel=s.trial?.check?.agentId===agentId;
+    if(!open.length&&!Object.hasOwn(s.staff,agentId)&&!cancel)return;
+    if(cancel)delete s.trial.check;
     delete s.staff[agentId];
     for(const p of open){ p.closed=clock();p.reason='Agent removed'; }
     s.rev++;
