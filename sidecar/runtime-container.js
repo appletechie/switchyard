@@ -23,10 +23,13 @@ function launchSpec({ runtime, model }, url) {
   throw Error('Unrecognized runtime');
 }
 function serve(socketPath = SOCKET, run = execute) {
-  let busy = false;
+  let owner;
   const server = net.createServer(socket => {
-    if (busy) return socket.destroy();
-    busy = true;
+    if (owner) return socket.destroy();
+    owner = socket;
+    // A successful client may immediately submit the next occurrence. Its
+    // predecessor's late close must never unlock the new worker.
+    const release = () => { if (owner === socket) owner = undefined; };
     const ac = new AbortController();
     let buf = '', started = false, response, child;
     const stop = () => socket.destroy();
@@ -48,21 +51,28 @@ function serve(socketPath = SOCKET, run = execute) {
       proxy.closeAllConnections();
       proxy.close();
       // Don't let a second run overlap a cancelled process.
-      Promise.resolve(child).finally(() => { busy = false; });
+      Promise.resolve(child).finally(release);
     });
     async function launch(job) {
       const home = fs.mkdtempSync('/tmp/switchyard-');
+      let result;
       try {
         const base = 'http://127.0.0.1:' + proxy.address().port;
         const spec = launchSpec(job, base);
-        const result = await run(spec, { signal:ac.signal, cwd:home, timeoutMs:85000,
-          env:{ HOME:home, CODEX_HOME:home, PATH:'/opt', ANTHROPIC_BASE_URL:base, ANTHROPIC_API_KEY:'offline',
+        result = await run(spec, { signal:ac.signal, cwd:home, timeoutMs:85000,
+          // Redirect CLI temporary state into the same per-job directory as
+          // HOME. The worker process and its /tmp volume outlive this draft.
+          env:{ HOME:home, CODEX_HOME:home, TMPDIR:home, CLAUDE_CODE_TMPDIR:home,
+            PATH:'/opt', ANTHROPIC_BASE_URL:base, ANTHROPIC_API_KEY:'offline',
             DISABLE_TELEMETRY:'1', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC:'1', DISABLE_AUTOUPDATER:'1' },
           input:job.prompt, onEvent: name => { if (name === 'agent.tool_call') ac.abort(); } });
-        if (!ac.signal.aborted) write({ ...result, kind:'result' });
       } finally {
         fs.rmSync(home, { recursive:true, force:true });
       }
+      if (ac.signal.aborted) return stop();
+      // Completion means the process exited and the private files are gone.
+      release();
+      socket.end(JSON.stringify({ ...result, kind:'result' }) + '\n');
     }
     socket.setEncoding('utf8');
     socket.on('data', s => {

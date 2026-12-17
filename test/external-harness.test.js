@@ -253,3 +253,28 @@ test('the local selection is per agent creation and never routes a group', () =>
   agents[0].createdAt++;
   assert.equal(ui.forStream({agentId:'agent'}), '');
 });
+
+test('runtime discovery recovers from a single lost GET and surfaces persistent or HTTP failures', async () => {
+  const src = fs.readFileSync(require.resolve('../frontend/app/harness-picker.js'),'utf8');
+  const agent = { id:'agent', createdAt:9 };
+  const row = {agentId:'agent',createdAt:9,runtime:'codex',model:'fixture',revision:'rev'};
+  let attempts = 0, mode = 'interrupted';
+  const Harness = { async apiFetch(url, init) {
+    assert.equal(url, '/api/runtimes');
+    assert.ok(!init.method);
+    attempts++;
+    if (mode === 'offline' || attempts === 1) throw TypeError('Failed to fetch');
+    if (mode === 'denied') return {ok:false,status:403,json:async()=>({error:'Denied'})};
+    return {ok:true,status:200,json:async()=>({assignments:[row]})};
+  }};
+  const picker = require('node:vm').runInNewContext(src + '\nHarnessPicker', {Harness,App:{agents:()=>[agent]}});
+  const check = () => picker.verify('agent','codex','fixture');
+  assert.equal(await check(), 'rev');
+  assert.equal(attempts, 2);
+  mode = 'offline';
+  await assert.rejects(check(), /Failed to fetch/);
+  assert.equal(attempts, 4);
+  mode = 'denied';
+  await assert.rejects(check(), /Denied/);
+  assert.equal(attempts, 5);
+});

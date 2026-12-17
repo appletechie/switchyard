@@ -142,6 +142,7 @@ try {
   await js("document.querySelector('dialog[open]').close()");
   await navigate('Missions');
   await until("document.querySelector('#hq-page [data-hq=plan]')");
+  assert.ok(await js("document.querySelector('#hq-page').innerText.includes('Operator brief')"));
   await screen('missions');
   await navigate('Team');
   await action('staff');
@@ -154,6 +155,14 @@ try {
   await js("document.querySelector('#hq-modal input[name=objective]').value='Compare 3 verified quotes'");
   await click('#hq-modal form button');
   await until("document.querySelector('#hq-page [data-hq=assignment]')");
+  // A future slot in the disposable scheduler. Never launch a model.
+  const roster=await host.json('POST','/api/roster',{agents:[
+    {agentId:'agent',name:'Techie'},{agentId:'opportunist',name:'Resale specialist'}
+  ]});
+  assert.ok(roster.body.ok,roster.text);
+  const research=await host.json('POST','/api/cron',{agentId:'opportunist',name:'Resale evidence',
+    prompt:'Compare two public sales. Research and drafts only.',schedule:'in 5 days',deliver:'local'});
+  assert.equal(research.status,200,research.text);
   await navigate('Finance');
   await action('start');
   await until("document.querySelector('#hq-page [data-hq=add]')");
@@ -161,7 +170,7 @@ try {
   await action('add');
   await js("for (let [k,v] of Object.entries({title:'Sample item',url:'https://example.org/item',ask:'7.99'}))document.querySelector('#hq-modal input[name='+k+']').value=v");
   await click('#hq-modal form button');
-  await until("document.querySelector('#hq-page [data-hq=listing]')");
+  await until("document.querySelector('#hq-page .paper-desk [data-hq=listing]')");
   await action('listing');
   assert.equal(await js("!!document.querySelector('#hq-modal [data-hq=verify]')"), false);
   await action('close');
@@ -175,9 +184,21 @@ try {
     document.querySelector('#hq-modal input[name=file]').files = transfer.files;
   }`);
   await click('#hq-modal form button');
-  await until("document.querySelectorAll('#hq-page [data-hq=listing]').length===2");
+  await until("document.querySelectorAll('#hq-page .paper-desk [data-hq=listing]').length===2");
+  await until("document.querySelector('#hq-page').innerText.includes('Recent positive spreads')");
+  await screen('evidence');
+  await action('assignCheck');
+  assert.equal(await js("document.querySelectorAll('#hq-modal input[name=ids]:checked').length"),1);
+  assert.ok(await js("document.querySelector('#hq-modal input[name=ids]:checked').parentElement.innerText.includes('Second item')"));
+  await screen('assignment');
+  await click('#hq-modal form button');
+  await until("document.querySelector('#hq-page [data-hq=releaseCheck]')");
+  await action('releaseCheck');
+  await click('#hq-modal form button');
+  await until("document.querySelector('#hq-page [data-hq=assignCheck]')");
+
   await click('[data-hq=trial-filter][data-id=sources]');
-  assert.equal(await js("document.querySelectorAll('#hq-page [data-hq=listing]').length"),1);
+  assert.equal(await js("document.querySelectorAll('#hq-page .paper-desk [data-hq=listing]').length"),1);
   await click('[data-hq=trial-filter][data-id=costs]');
   await action('costs');
   await js(`{
@@ -192,7 +213,7 @@ try {
   assert.ok(await js("document.querySelector('#hq-modal [data-hq=verify]') && document.querySelector('#hq-modal').innerText.includes('Synthetic paper comparison.')"));
   await action('close');
   await click('[data-hq=trial-filter][data-id=ranked]');
-  assert.equal(await js("document.querySelectorAll('#hq-page [data-hq=listing]').length"),0);
+  assert.equal(await js("document.querySelectorAll('#hq-page .paper-desk [data-hq=listing]').length"),0);
   await click('[data-hq=trial-filter][data-id=all]');
   if (webgl) assert.equal(await js('World.renderStats().frames'), coveredFrames, 'Hidden floor kept drawing');
   await action('research');
@@ -221,7 +242,7 @@ try {
   await until("document.querySelector('#hq-connection')?.dataset.live==='true'");
   await checkFloor();
   await navigate('Finance');
-  await until("document.querySelectorAll('#hq-page [data-hq=listing]').length===2");
+  await until("document.querySelectorAll('#hq-page .paper-desk [data-hq=listing]').length===2");
   assert.deepEqual([...errors], []);
   console.log('Switchyard setup, operations, team, paper trial and resume passed.');
 } finally {

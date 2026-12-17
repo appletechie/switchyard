@@ -366,10 +366,16 @@ function quietStore(rel, raw) {
   const rows = [];
   const name = (row, fallback) => String((row && row.name) || fallback).slice(0, 120);
   if (p === '_switchyard.business.json') {
-    if (!Object.hasOwn(doc,'confirmation')) return untouched;
-    delete doc.confirmation;
-    rows.push({ kind:'approval', id:p, fields:['confirmation'],
-      reason:'Review the restored ledger against your statements in Finance before confirming realized profit.' });
+    if (doc.trial?.check) {
+      delete doc.trial.check;
+      rows.push({ kind:'approval',id:p,fields:['trial.check'],reason:'Reassign paper research after restoring this workspace.' });
+    }
+    if (Object.hasOwn(doc,'confirmation')) {
+      delete doc.confirmation;
+      rows.push({ kind:'approval', id:p, fields:['confirmation'],
+        reason:'Review the restored ledger against your statements in Finance before confirming realized profit.' });
+    }
+    if (!rows.length) return untouched;
   } else if (p === 'loops.json') {
     if (!Array.isArray(doc.loops)) return untouched;
     doc.loops = doc.loops.map((l, i) => {

@@ -28,6 +28,7 @@
   // THE ONE HISTORY-EDIT RESOLVER (W1.7): the request view that strips only the thinking an edit invalidated, and the
   // elision stub that keeps a handle. Node-only like fidelity: absent, requests go out as before and nothing folds.
   const HistoryEdit = (typeof require === 'function') ? require('./history-edit.js') : null;
+  const argumentSchema = (typeof require === 'function') ? require('../shared/schema.js') : globalThis.SK?.schema;
   const SteeringMessage = (typeof require === 'function') ? require('../frontend/app/steering-message.js') : null;
   // the per-run <run_context> note's predicate (providers/provider.js owns the fence) — compaction pins that note
   const isRunContextNote = (typeof require === 'function') ? require('./providers/provider.js').isRunContextNote : null;
@@ -417,6 +418,29 @@
     const results = [];
     let finalControl = null;
     let stopToolsControl = null;
+    const announce = c => {
+      const copies = meta.mergedDupes?.get(c.id);
+      emit('agent.tool_call', { agentId: meta.agentId, runId: meta.runId, callId: c.id, name: c.name || 'unknown',
+        argsSummary: summarize(c.argsRaw), ...(copies ? { duplicatesSuppressed: copies } : {}) });
+    };
+    const tryCall = c => {
+      // Refuse a malformed batch before either dispatch path reaches consent,
+      // journalling or the tool. A valid call still passes every registry gate.
+      const copies = meta.mergedDupes?.get(c.id);
+      if (copies) {
+        let problem = c.parseError;
+        const schema = meta.schemaFor?.(c.name);
+        if (!problem && schema && argumentSchema) {
+          try {
+            const check = argumentSchema.validate(schema, c.args);
+            if (!check.ok) problem = check.errors.slice(0, 3).join('; ').slice(0, 240);
+          } catch (_) { problem = 'Could not validate the tool arguments.'; }
+        }
+        if (problem) return { ok: false, isError: true, summary: 'invalid-arguments',
+          content: 'Rejected all ' + (copies + 1) + ' identical requests before execution. ' + problem + '\nCorrect the arguments and issue one request.' };
+      }
+      return dispatch(c, capCtx);
+    };
 
     /* CONCURRENT PATH. The EMIT STREAM STAYS IN CALL ORDER even though the work does not: the loop advertises
        "identical calls -> identical emits", the war-room renders off that stream, and a shuffled order would
@@ -426,13 +450,13 @@
     if (parallelizable(calls, meta.parallelSafe)) {
       for (const c of calls) {
         if (meta.hiddenTools && meta.hiddenTools.has(c.name)) continue;
-        emit('agent.tool_call', { agentId: meta.agentId, runId: meta.runId, callId: c.id, name: c.name || 'unknown', argsSummary: summarize(c.argsRaw) });
+        announce(c);
       }
       const settled = await Promise.all(calls.map(async (c) => {
         const t0 = meta.clock ? meta.clock.now() : 0;
         let r;
         if (isCancelled(meta)) return { c, r: cancelledResult(c.id), ms: 0 };
-        try { r = await dispatch(c, capCtx); }
+        try { r = await tryCall(c); }
         catch (e) {
           // The host marks a dispatch fatal when it has durably recorded a tool intent but cannot durably
           // establish the outcome. Converting that boundary loss into an ordinary tool error would let the
@@ -462,7 +486,7 @@
         continue;
       }
       const hidden = meta.hiddenTools && meta.hiddenTools.has(c.name);
-      if (!hidden) emit('agent.tool_call', { agentId: meta.agentId, runId: meta.runId, callId: c.id, name: c.name || 'unknown', argsSummary: summarize(c.argsRaw) });
+      if (!hidden) announce(c);
       // A host-proven terminal result (for example NXDOMAIN on the exact host the Commander asked to
       // inspect) stops the REST of this already-issued sequential batch too. Every requested call still gets
       // its paired result and telemetry, but no second network request executes after the proof landed.
@@ -482,7 +506,7 @@
       }
       const t0 = meta.clock ? meta.clock.now() : 0;
       let r;
-      try { r = await dispatch(c, capCtx); }
+      try { r = await tryCall(c); }
       catch (e) {
         if (e && e.fatalToRun === true) throw e;
         r = { ok: false, isError: true, content: 'tool dispatch threw: ' + (e && e.message), summary: 'error' };
@@ -1011,8 +1035,8 @@
          the second copy mean something the first did not, but both were dispatched: two identical channel_send
          calls sent the message twice. The later copies are dropped from the dispatch list AND from the recorded
          assistant turn (the DUPLICATE CHECK STOP pattern), so every persisted call still has exactly one result.
-         "Same" is name + canonical JSON of the parsed args (key order cannot hide a duplicate). Calls whose args
-         failed to parse are never merged — their args are not known, so they cannot be proven equal.
+         "Same" is name + canonical JSON of the parsed args (key order cannot hide a duplicate).
+         Broken JSON must match byte for byte and never merges with a parsed call.
        · DUPLICATE IDS — some models reuse one id for different calls in a batch. Both ran, both results carried
          the same tool_call_id, and repairToolPairs (providers/provider.js) later re-minted the second CALL and
          relabelled its real result as "[interrupted — ... Reissue it if it is still needed.]" — an invitation to
@@ -1039,26 +1063,27 @@
   function dropDuplicateCalls(calls) {
     const seenSig = new Map();   // signature -> kept call id
     const dropped = new Map();
-    for (let i = 0; i < calls.length;) {
-      const c = calls[i];
-      if (!c.parseError && !repeatableInput(c.name)) {
-        const sig = String(c.name == null ? '' : c.name) + '\u0000' + canonicalJson(c.args == null ? {} : c.args);
+    let keep = 0;
+    for (const c of calls) {
+      if (!repeatableInput(c.name) && (!c.parseError || typeof c.argsRaw === 'string')) {
+        const sig = JSON.stringify([c.name, c.parseError ? 'invalid' : 'valid',
+          c.parseError ? c.argsRaw : canonicalJson(c.args)]);
         if (seenSig.has(sig)) {
           const kept = seenSig.get(sig);
           dropped.set(kept, (dropped.get(kept) || 0) + 1);
-          calls.splice(i, 1);
           continue;
         }
         seenSig.set(sig, c.id);
       }
-      i++;
+      calls[keep++] = c;
     }
+    calls.length = keep;
     return dropped;
   }
   // The note a kept call's result carries when its identical copies were merged away (they have no result of their own).
   function duplicateNote(n) {
-    return '\n\n[harness note: you issued this exact call (same tool, same arguments) ' + (n + 1) + ' times in one turn; it ran ONCE and the '
-      + n + ' identical cop' + (n === 1 ? 'y was' : 'ies were') + ' not dispatched. If you really need the effect repeated, call it again in a later turn.]';
+    return '\n\n[harness note: you issued this exact call (same tool, same arguments) ' + (n + 1) + ' times in one turn. The result above covers one request. '
+      + n + ' identical cop' + (n === 1 ? 'y was' : 'ies were') + ' not dispatched.]';
   }
   function uniqueCallIds(calls, messages) {
     const counts = new Map();
@@ -3758,7 +3783,10 @@
       toolTurnsRun++;
       toolCutStreak = 0;   // a complete call got through: the next cut is a new problem, with its own advice
       try {
-        results = await executeCalls(calls, dispatch, capCtx, emit, { agentId, runId, clock, signal, hiddenTools: new Set(o.hiddenTools || []), parallelSafe: (typeof o.parallelSafe === 'function') ? o.parallelSafe : null, batchOrder: (typeof o.batchOrder === 'function') ? o.batchOrder : null, turnOutputMax: turnOutputMaxNow() });
+        const schemaFor = name => (tools.find(t => wireKey(t?.function?.name) === wireKey(name))
+          || deferredDefs.get(wireKey(name)))?.function?.parameters;
+        results = await executeCalls(calls, dispatch, capCtx, emit, { agentId, runId, clock, signal, mergedDupes, schemaFor,
+          hiddenTools: new Set(o.hiddenTools || []), parallelSafe: (typeof o.parallelSafe === 'function') ? o.parallelSafe : null, batchOrder: (typeof o.batchOrder === 'function') ? o.batchOrder : null, turnOutputMax: turnOutputMaxNow() });
         assertPaired(calls, results); // (7) HARD INVARIANT
       } catch (e) {
         emit('agent.run.error', { agentId, runId, message: String((e && e.message) || e), transient: false, failureCode: (e && e.fatalToRun) ? 'durability_boundary' : 'tool_dispatch_failure' });
@@ -3766,7 +3794,7 @@
       } finally { bookToolCosts(); }
       for (const r of results) {
         // a merged duplicate has no result of its own: the kept call's result says the copies were not dispatched
-        const merged = mergedDupes.get(r.callId) || 0;
+        const merged = r.summary !== 'invalid-arguments' && mergedDupes.get(r.callId);
         const resultMsg = toolResultMsg(r.callId, r.isError, merged ? String(r.content == null ? '' : r.content) + duplicateNote(merged) : r.content);
         // ok: the call succeeded (batched ageing ages only a successful write's arguments)
         if (toolOrigin) toolOrigin.set(resultMsg, { parkedPath: r.parkedPath || null, parkMeta: provenanceOf(r), ok: !!r.ok && !r.isError });

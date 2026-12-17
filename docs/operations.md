@@ -4,7 +4,11 @@
 
 **Operations** opens on the last workspace. A new profile uses the workshop. A saved backdrop stays selected until you choose **Use workshop** or another scene in Settings. The floor fills the available space. Open the team dock with **Toggle team roster**. Pick a portrait for an agent or a workstation for its department, staffing and assignments. **Follow** tracks the selected agent when a 3D body is present. The dock and **Missions** work with the keyboard and in 2D. Press Escape or use the close button to dismiss the inspector. The inspector shows configuration before the first run and runtime details for live or recent executions. An unreported model stays unknown. Select **Chat** for the agent's sessions and **Operations** to return.
 
-**Activity** expands the latest event into a timeline of persisted runs and automation decisions. Consecutive identical decisions share a row with a repeat count. The full history remains unchanged. Open an event to examine the execution ID, reported usage, business result, evidence and failures. **Issues** includes blocked and partial outcomes even when a process exited successfully. These stay out of **Completed**. Select the **blocked** count to distinguish agent holds from the latest routine reports and see the next steps. A past Night Shift hold can remain in history after the review queue clears. A disconnected view can retain its last snapshot. Check the connection indicator and refresh before acting on it.
+**Activity** shows run outcomes and automation decisions. The **Verified** filter requires verification. A successful process can still leave a blocked report. Consecutive waits share a count. Released holds stay in history and leave the active issues list. A run with repeated calls displays the number of copies the controller suppressed.
+
+In **Missions**, **Operator brief** summarizes the last 24 hours locally and flags missed or deferred attempts. A local review routine marked `[operations-review]` with no script, line or unattended grants can save a numeric summary if admission prevents a model run. That summary uses the existing decision ledger and expires with its history. The previous successful delivery remains separate. A skipped repeating slot advances on its regular schedule.
+
+**Report history** lists up to 100 retained results, including up to 12 earlier results per routine. Use **Details → Read reply** to open a scoped transcript. The history stores bounded evidence labels and outcomes. If the original answer is unavailable, verify the source separately before accepting anything. Removing a routine also removes that routine’s history.
 
 Select the cycle count or use **View limits** in the expanded roster to distinguish a daily Night Shift allowance from the rolling token window, active jobs, approvals and scheduler health. A hold with no release time needs attention or another check. **Stop** opens a confirmation before interrupting supported work and blocking new agent launches. Check a CLI's workspace for any changes already made. The stop persists across restarts. The native desktop also requests a stop when draining the sidecar. Select **Emergency stop · Resume** to review and resume work. Enabled routines that have come due may run immediately.
 
@@ -44,11 +48,31 @@ A distinct accepted finding, reviewed paper listing or eligible verified outcome
 **Reading the queue**
 
 - **Positive spread** filters open listings whose sold comparison exceeds the asking price before costs. **Sources** identifies incomplete listing or sale evidence. A comparison at least 90 days older than the observation gets a reminder to recheck it.
-- **Draft source check** prepares an unsent chat message for the arbitrage specialist, or the selected agent if the desk is unstaffed. The batch draft includes only listings missing source inputs. Inspect a single item to target it directly. Check the recipient and draft before sending. A separate specialist routine can cover different products.
+- **Draft in chat** prepares an unsent request for the first two priority listings. Use **Draft source check** inside a listing for an individual request. A chat draft leaves all schedules unchanged.
 - **Estimate costs** offers only listings with source inputs and missing costs during the open window. Select the applicable listings. The preview uses a percentage of the sold price plus a fixed selling fee, a shipping and packing amount, and a return allowance as a percentage of the sold price. Enter a basis for the estimates. Confirming fills blank costs only. Each listing keeps the basis and shows which values are estimates. Editing the sold price invalidates unchanged percentage-based estimates.
 - **Review** includes listings ready to check and those still needing assumptions. Open a listing and check its sources and amounts before ranking. Estimates alone earn no credits. **Ranked** shows the reviewed shortlist. Paper outcomes remain separate from reconciled profit.
 
 The importer rejects the batch if any URL duplicates an existing or imported listing. It ignores imported reviews and outcomes. Evidence quality can be `unknown`, `limited` or `strong`. Check each source and fill missing costs before confirming a review. Rank is based on expected net divided by the comparison sale price. Expected net subtracts asking price, fees, shipping and return allowance. A simulated sale records a separate hypothetical net. The trial never purchases an item, contacts a seller, posts a listing or changes the ledger. The latest twelve prior trial shortlists remain available after starting subsequent trials.
+
+### Assign one evidence check
+
+1. In **Team**, assign the specialist to Arbitrage. In **Finance → Evidence checks**, choose **Assign next check**. The default arbitrage agent uses its existing department unless you reassign it.
+2. Select an enabled local research routine and one or two listings. Recent positive spreads come first, followed by older positive comparisons, missing comparisons and other candidates. The selection applies once to the next manual or scheduled model run. The host never creates an extra run, adds a grant or edits the schedule. Worker pilots, scripts, linked workflows and privileged routines are excluded.
+3. The routine receives listing IDs, names, public links without query parameters, observed prices and missing fields as untrusted input. A changed listing or routine invalidates a queued selection. **Release check** clears it without cancelling active work. Check the run before reassigning after an interruption. A restored workspace requires a fresh assignment.
+4. Open **Review** on the floor or return to **Finance**. Compare each proposed amount against the original reply, product, date and source. A replacement sale needs the exact independent sale URL, must be recent and cannot postdate the observation. Accepting a replacement clears costs. Confirming proposed costs fills missing amounts only. No paper proposal can rank an item, grant credit, place an order or change the private ledger. Rank separately after a full review.
+
+The controller recognizes one `SY_FINDING` JSON object per line. It checks the exact URL against a nonempty web fetch on that run. A receipt establishes that the agent read a page. The operator checks relevance and amounts. Agent confidence (low, medium, high or unknown) is descriptive only. It never grants credit or changes the listing’s evidence quality. The archive keeps a fingerprint and display label instead of the URL. Inaccessible pages, unsupported fields and malformed lines stay out of the proposal.
+
+```text
+SY_FINDING {"listing":"<assigned listing ID>","field":"shipping","usd":3.50,"source":"https://example.org/rates"}
+SY_FINDING {"listing":"<assigned listing ID>","field":"sale","usd":31,"soldAt":"2026-11-28","source":"https://example.org/sold/456"}
+```
+
+Supported cost fields are `fees`, `shipping` including packing, and `returns`. General specialist research can use a numbered item with `observed` or `rejected` to distinguish an evidenced rejection from a missing source. Keep explanations and caveats in the reply.
+
+### Night Shift and research
+
+When automatic focus selects a business shortlist, the builder waits for reviewed findings or paper evidence. A tactic or marketplace trend brief requires a sourced finding and excludes paper prices. A cycle consumes that evidence version once for the objective, even across a restart or daily reset. The request asks for a reviewable document with the mission’s filename. Inspect the document and assumptions before accepting. A saved Workshop copy still requires review and placement. A direct manual run or explicit focus override is separate. No skill, receipt or research assignment increases a permission or a spending limit.
 
 ## Read private financial results
 

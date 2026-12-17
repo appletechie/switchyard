@@ -46,7 +46,7 @@
     'agent.reasoning': obj(['agentId', 'runId', 'on'], { agentId: str, runId: str, on: bool }),
     'agent.token': obj(['agentId', 'runId', 'delta'], { agentId: str, runId: str, delta: str }),
     'agent.tool_call': obj(['agentId', 'runId', 'callId', 'name'], {
-      agentId: str, runId: str, callId: str, name: str, argsSummary: str
+      agentId: str, runId: str, callId: str, name: str, argsSummary: str, duplicatesSuppressed: int
     }),
     'agent.tool_result': obj(['agentId', 'runId', 'callId', 'ok', 'isError'], {
       agentId: str, runId: str, callId: str, ok: bool, ms: num, summary: str, isError: bool

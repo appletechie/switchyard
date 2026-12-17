@@ -205,3 +205,121 @@ test('blocked research stays blocked even with a generated artifact and suggests
   assert.ok(second.operationsReport.blockers.some(x=>x.includes('change the research brief')));
   assert.doesNotMatch(JSON.stringify(second.operationsReport),/MUST_NOT_APPEAR|tool.js/);
 });
+
+test('manual, scheduled and loop starts are distinct from skips, waits and deferrals', async () => {
+  const decisions = [
+    {ts:now-8, source:'cron', kind:'fire', jobId:'r', binding:'schedule', runId:'1'},
+    {ts:now-7, source:'cron', kind:'fire', binding:'run-now', runId:'2'},
+    {ts:now-6, source:'loop', kind:'fire', binding:'verdict', runId:'3'},
+    {ts:now-5, source:'cron', kind:'defer', jobId:'busy', binding:'concurrency-cap'},
+    {ts:now-4, source:'cron', kind:'skip', jobId:'skip', binding:'schedule'},
+    {ts:now-3, source:'loop', kind:'act', binding:'idle', runId:'4'}
+  ];
+  const status = await read(inputs({decisions:()=>decisions}));
+  const events = status.timeline.filter(t=>t.kind==='decision');
+  for(const id of ['1','2','3']) {
+    const event = events.find(t=>t.runId===id);
+    assert.equal(event.execution,'started');
+    assert.equal(event.result,'unverified');
+  }
+  assert.equal(events.find(e=>e.runId==='4').execution,'recorded');
+  assert.equal(events.filter(e=>e.execution==='deferred').length,1);
+  assert.equal(events.filter(e=>e.execution==='skipped').length,1);
+  assert.equal(status.timeline.find(e=>e.kind==='run').result,'blocked');
+  assert.equal(status.routines[0].attempt.execution,'ok');
+});
+
+test('waits roll up by release time, expire on resolution and retain unrelated run history', async () => {
+  const wait=(n,until)=>({ts:now-n,source:'nightshift',kind:'decline',binding:'window-reserve',detail:{resetsAt:until}});
+  const decisions=[
+    wait(4,now+100), wait(3,now-1),
+    {ts:now-2,source:'nightshift',kind:'decline',binding:'awaiting-verdict',detail:{waitingRunId:'kept'}},
+    wait(1,now+100)
+  ];
+  const status=await read(inputs({decisions:()=>decisions,
+    gates:()=>({window:{provider:'sample',window:'week',usedPct:96,resetsAt:now+100,account:secret}}),
+    workshop:()=>[{runId:'kept',status:'kept'}]}));
+  const open=status.timeline.filter(t=>t.kind==='decision'&&!t.resolved);
+  assert.equal(open.length,1);
+  assert.equal(open[0].repeats,2);
+  assert.equal(open[0].until,now+100);
+  assert.equal(status.timeline.filter(e=>e.resolved&&e.result!=='blocked').length,2);
+  assert.equal(status.timeline.filter(e=>e.kind==='run').length,1);
+  assert.match(status.constraints[0].detail,/96%/);
+  assert.ok(!JSON.stringify(status).includes(secret));
+  const later=await read(inputs({decisions:()=>decisions}));
+  assert.ok(later.timeline.filter(t=>t.kind==='decision').every(t=>t.resolved));
+});
+
+test('skipped operator brief uses the local ledger without a model, delivery or new permissions', async () => {
+  const {makeAutonomyLedger} = require('../sidecar/autonomy-ledger');
+  const {makeCronDriver} = require('../sidecar/cron-driver');
+  const {summarize,briefReceipt} = require('../sidecar/operations-review');
+  const saved=[];
+  const io={readAll:()=>saved,append:row=>saved.push(JSON.parse(JSON.stringify(row)))};
+  const ledger=makeAutonomyLedger({io});
+  const yesterday=new Date(now-86400000).toISOString();
+  const review={...job,id:'daily',prompt:'[operations-review]',deliver:'local',enabled:true,
+    name:'Daily operator brief',schedule:{kind:'cron'},contextFrom:['source','missing','stale'],
+    lastRunAt:yesterday,lastRunId:'old',lastDeliveryAt:yesterday,lastDeliveryOk:true};
+  const source={...job,id:'source',lastRunAt:yesterday};
+  let jobs=[review,source,{...source,id:'stale',lastRunAt:new Date(now-9*86400000).toISOString()}];
+  const counters=summarize([run],[],now);
+  const scheduled=[];
+  const driver=makeCronDriver({
+    now:()=>now, newAbort:()=>new AbortController(), defaultModel:'sample', getKey:()=>'synthetic',
+    getJobs:()=>jobs, setJobs:value=>{jobs=value;},
+    newId:()=>{throw Error('no model run expected');}, runOnce:()=>scheduled.push('invoked'),
+    admitUnattended:j=>{
+      const binding='window-reserve';
+      ledger.record({ts:now,source:'cron',kind:'skip',jobId:j.id,binding,
+        detail:{note:secret,origin:'routine',hold:binding,provider:'sample',account:secret,
+          window:'week',usedPct:96,resetsAt:now+20,seenAt:now-20,source:'test',
+          ...briefReceipt(j,jobs,counters)}});
+      return {binding,say:secret};
+    }
+  });
+  assert.equal(driver._internals.fireJob(review,now,now,false),false);
+  assert.equal(scheduled.length,0);
+  assert.equal(driver.leases.size,0);
+  assert.equal(jobs[0].lastRunId,'old');
+  assert.equal(jobs[0].lastOutput,review.lastOutput);
+  assert.equal(jobs[0].lastDeliveryAt,yesterday);
+  assert.equal(jobs[0].lastHold.binding,'window-reserve');
+  const status=await read(inputs({runs:()=>[],schedule:()=>({jobs}),
+    decisions:()=>makeAutonomyLedger({io}).list()}));
+  assert.equal(status.localBrief.succeeded,0);
+  assert.deepEqual(status.savedBrief,{at:now,jobId:'daily',reason:'Provider usage reserve',
+    runs:1,succeeded:1,sampleLimited:false,calls:2,failedCalls:1,pausedLoops:0,
+    sources:3,missing:2,oldestAt:now-86400000});
+  assert.equal(status.routines[0].deliveredAt,now-86400000);
+  assert.equal(status.routines[0].attempt.execution,'skipped');
+  assert.ok(!JSON.stringify(status).includes(secret));
+  for (const patch of [{script:'script'}, {deliver:'origin'}, {runsLine:true}, {unattendedGrants:['workbench']}, {prompt:'normal'}]) {
+    assert.deepEqual(briefReceipt({...review,...patch},jobs,counters),{});
+  }
+});
+
+test('failed redelivery preserves the last successful receipt including pre-upgrade data', async () => {
+  const cron=require('../sidecar/cron-store');
+  const previous={...job,lastDeliveryOk:true,lastDeliveryAt:new Date(now-500).toISOString()};
+  let jobs=cron.markDelivery([previous],job.id,{ok:false,error:secret},{now});
+  const readJob=async ()=>(await read(inputs({schedule:()=>({jobs})}))).routines[0];
+  assert.equal((await readJob()).deliveredAt,now-500);
+  assert.equal((await readJob()).deliveryFailed,true);
+  jobs=cron.markDelivery(jobs,job.id,{ok:true},{now:now+1});
+  assert.equal((await readJob()).deliveredAt,now+1);
+});
+
+test('a repeated malformed call is identified without exporting arguments or inventing a verified result',async()=>{
+  const row={...run,toolTrace:[{name:'shell_exec',ok:false,summary:'invalid-arguments',duplicatesSuppressed:297,args:secret}]};
+  const status=await read(inputs({runs:()=>[row],night:()=>({active:true,researchHold:'Review the evidence.',binding:'research-evidence'})}));
+  const event=status.timeline[0];
+  assert.equal(event.suppressed,297);
+  assert.equal(event.malformedRepeat,true);
+  assert.notEqual(event.result,'verified');
+  assert.equal(status.night.nextEligibleAt,null);
+  assert.deepEqual(status.constraints.map(c=>c.id),['research-evidence']);
+  assert.equal(status.constraints[0].detail,'Review the evidence.');
+  assert.ok(!JSON.stringify(status).includes(secret));
+});

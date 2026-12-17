@@ -291,3 +291,7 @@ html body.vx .hq .paper-check output{margin-left:auto;font:500 13px var(--sy-cod
  html body.vx .hq button.paper-row{grid-template-columns:minmax(0,1fr) 98px 18px}
  .hq .paper-number:nth-child(-n+3){display:none}
 }
+
+.hq-source-reply { min-width:0; flex-basis:100%; margin:8px 0; }
+.hq-source-reply p { white-space:pre-wrap; overflow-wrap:anywhere; max-height:38dvh; overflow:auto; padding:12px; background:#13171b; border-radius:8px; }
+.hq-row:has(>.hq-source-reply) { flex-wrap:wrap; }
