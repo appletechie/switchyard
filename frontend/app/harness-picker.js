@@ -300,7 +300,16 @@ const HarnessPicker = (() => {
     });
     draw();
     try {
-      const res = await Harness.apiFetch('/api/harnesses/models?id=' + encodeURIComponent(id), { cache: 'no-store' });
+      // A transient interruption can also occur after the harness list loads.
+      // Retry only the catalog GET while this exact picker is still open.
+      const readModels = () => Harness.apiFetch('/api/harnesses/models?id=' + encodeURIComponent(id), { cache: 'no-store' });
+      let res;
+      try { res = await readModels(); }
+      catch (error) {
+        if (epoch !== revision || !picker.open) return;
+        if (error?.name !== 'TypeError') throw error;
+        res = await readModels();
+      }
       if (res.status === 404) throw new Error('Check the CLI installation and restart the sidecar to load model selection.');
       const result = await res.json();
       if (!res.ok) throw new Error(result.error || 'Model discovery failed.');

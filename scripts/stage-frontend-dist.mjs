@@ -40,7 +40,7 @@ function walk(dir, rel, onFile) {
   }
 }
 
-const browserModules = ['specialties.js', 'autonomy.js', 'runoutcome.js', 'line-verdict.js', 'goalloop.js', 'pipeline.js', 'turnkinds.js'];
+const browserModules = ['specialties.js', 'autonomy.js', 'runoutcome.js', 'line-verdict.js', 'goalloop.js', 'pipeline.js', 'turnkinds.js', 'paper-screen.js'];
 export function plan(src = SRC, shared = join(ROOT, 'shared')) {
   for (const mod of browserModules) {
     const file = join(shared, mod);

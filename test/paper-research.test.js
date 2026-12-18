@@ -55,6 +55,55 @@ function fixture(t) {
   return f;
 }
 const confirm = {runId:'one',checked:true,review:'Verified price and region against original source.'};
+test('a source-backed exclusion waits for operator confirmation, survives restart and stays out of rankings',async t=>{
+  const f=fixture(t);
+  await f.assign();
+  const initial=f.b.finance;
+  const {hash}=require('../sidecar/business-finance');
+  const {screen,canPass,...legacyRow}=f.b.trial.rows[0];
+  assert.equal(hash(legacyRow),f.b.research.check.rows[0].basis);
+  await f.post('pass',{...confirm,id:f.id},400);
+  const dispatch=await f.app.prepareRoutine(opts);
+  assert.match(dispatch.messages[0].content,/illustrativeMaxBuyUSD/);
+  f.fire([{field:'shipping',usd:11}]);
+  await f.post();
+  assert.equal(f.b.research.check.proposals[0].canPass,true);
+  assert.equal(f.b.credits,0);
+  assert.equal(f.app.researchSignal(),'');
+  const decision={id:f.id,...confirm,review:'Checked the shipping cost of this exact product.',confirmPass:true};
+  await f.post('acceptCheck',{...decision,checked:false},400);
+  await f.post('acceptCheck',decision);
+  const signal=f.app.researchSignal();
+  assert.ok(signal);
+  f.start();
+  await f.post();
+  assert.equal(f.b.trial.rows[0].pass.reason,'costs');
+  assert.deepEqual(f.b.trial.ranks,[]);
+  assert.equal(f.b.trial.reviews[0].runId,'one');
+  assert.deepEqual(f.b.research.targets,[]);
+  assert.equal(f.b.credits,10);
+  assert.deepEqual(f.b.finance,initial);
+  assert.equal(f.app.researchSignal(),signal);
+  assert.equal(f.app.researchSignal({includePaper:false}),'');
+  const assignment=NightResearch.assignment({researchKey:'proof',includePaper:true},f.app.researchContext);
+  assert.match(assignment.context,/"passed":"costs"/);
+  assert.match(assignment.context,/"rankable":false/);
+  assert.doesNotMatch(assignment.context,/PRIVATE|Checked the shipping/);
+  await f.post('acceptCheck',decision,400);
+});
+test('operator cannot force an exclusion by passing an inconclusive agent proposal',async t=>{
+  const f=fixture(t);
+  await f.assign();
+  await f.app.prepareRoutine(opts);
+  f.fire([{field:'fees',usd:1.20}]);
+  await f.post();
+  await f.post('acceptCheck',{id:f.id,...confirm,confirmPass:true},400);
+  await f.post();
+  assert.equal(f.b.trial.rows[0].fees,null);
+  assert.equal(f.b.credits,0);
+  await f.post('acceptCheck',{id:f.id,...confirm});
+  assert.equal(f.b.trial.rows[0].pass,undefined);
+});
 test('assigned listings keep the untrusted entry boundary under Full Access for manual and scheduled runs',async t=>{
   for(const trigger of ['manual','schedule']){
     const f=fixture(t);
