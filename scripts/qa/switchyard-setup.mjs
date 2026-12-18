@@ -85,8 +85,21 @@ try {
   await click('#btn-setup-next');
   assert.equal(await js("document.querySelector('#btn-wake').hidden"), true);
   await click('#setup-harness');
+  // Interrupt one read before it reaches the synthetic server. Never retry a mutation.
+  await js(`{
+    const original=window.fetch;
+    window.fetch=function(url,options){
+      if(String(url).includes('/api/harnesses/models?id=fixture') && (!options?.method||options.method==='GET')){
+        window.fetch=original;
+        window.__catalogInterrupted=true;
+        return Promise.reject(new TypeError('Failed to fetch'));
+      }
+      return original.apply(this,arguments);
+    };
+  }`);
   await click('[data-harness=fixture]');
   await click('[data-harness-model=large]');
+  assert.equal(await js('window.__catalogInterrupted'),true);
   await click('#btn-back');
   await click('#btn-setup-next');
   assert.equal(await js("document.querySelector('#setup-cli-model').textContent"), 'large');
@@ -167,6 +180,18 @@ try {
   await action('start');
   await until("document.querySelector('#hq-page [data-hq=add]')");
   await screen('finance');
+  await action('ceiling');
+  await js(`{
+    const el=document.querySelector('.paper-calculator');
+    el.querySelector('select').value='building';
+    el.querySelector('[name=sold]').value='50';
+    el.querySelector('[name=ask]').value='34';
+    el.dispatchEvent(new Event('input',{bubbles:true}));
+  }`);
+  assert.ok(await js("document.querySelector('.paper-calculator').innerText.includes('Match set number')"));
+  assert.ok(await js("document.querySelector('[data-result]').innerText.includes('Below target')"));
+  await screen('calculator');
+  await action('close');
   await action('add');
   await js("for (let [k,v] of Object.entries({title:'Sample item',url:'https://example.org/item',ask:'7.99'}))document.querySelector('#hq-modal input[name='+k+']').value=v");
   await click('#hq-modal form button');
@@ -187,6 +212,10 @@ try {
   await until("document.querySelectorAll('#hq-page .paper-desk [data-hq=listing]').length===2");
   await until("document.querySelector('#hq-page').innerText.includes('Recent positive spreads')");
   await screen('evidence');
+  await navigate('Missions');
+  await screen('funnel');
+  await click('#hq-page [data-hq=stage][data-id=costs]');
+  await until("document.querySelector('.paper-filters [data-id=costs][aria-pressed=true]')");
   await action('assignCheck');
   assert.equal(await js("document.querySelectorAll('#hq-modal input[name=ids]:checked').length"),1);
   assert.ok(await js("document.querySelector('#hq-modal input[name=ids]:checked').parentElement.innerText.includes('Second item')"));
@@ -211,7 +240,18 @@ try {
   await until("!document.querySelector('#hq-modal[open]') && document.querySelector('#hq-page .paper-row')?.innerText.includes('Estimated')");
   await action('listing');
   assert.ok(await js("document.querySelector('#hq-modal [data-hq=verify]') && document.querySelector('#hq-modal').innerText.includes('Synthetic paper comparison.')"));
-  await action('close');
+  await click('.paper-decision summary');
+  await js(`{
+    const f=document.querySelector('#hq-modal form[data-type=pass]');
+    f.elements.review.value='Shipping and fees leave only an 18% margin.';
+    f.elements.checked.click();
+    f.scrollIntoView({block:'center'});
+  }`);
+  await screen('pass-review');
+  await click('#hq-modal form[data-type=pass] button');
+  await until("!document.querySelector('#hq-modal[open]')");
+  await click('[data-hq=trial-filter][data-id=passed]');
+  assert.ok(await js("document.querySelector('.paper-row')?.innerText.includes('18% margin')"));
   await click('[data-hq=trial-filter][data-id=ranked]');
   assert.equal(await js("document.querySelectorAll('#hq-page .paper-desk [data-hq=listing]').length"),0);
   await click('[data-hq=trial-filter][data-id=all]');
@@ -243,6 +283,14 @@ try {
   await checkFloor();
   await navigate('Finance');
   await until("document.querySelectorAll('#hq-page .paper-desk [data-hq=listing]').length===2");
+  assert.ok(await js("document.querySelector('.paper-filters [data-id=passed]').innerText.includes('1')"));
+  await action('ceiling');
+  await js("document.querySelector('.paper-calculator select').value='cards'");
+  await cdp.send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:false});
+  await until("document.querySelector('#hq-modal').scrollWidth<=document.querySelector('#hq-modal').clientWidth+1");
+  await action('scout');
+  await until("document.body.classList.contains('hq-chat')");
+  assert.ok(await js("document.querySelector('#chat-input').value.includes('trading cards')"));
   assert.deepEqual([...errors], []);
   console.log('Switchyard setup, operations, team, paper trial and resume passed.');
 } finally {

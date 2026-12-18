@@ -1,5 +1,6 @@
 'use strict';
 const { hash } = require('./business-finance');
+const { categories, screen } = require('../shared/paper-screen');
 const DAY = 86400000;
 const costs = ['fees','shipping','returns'];
 const fields = ['ask','sold',...costs];
@@ -40,6 +41,10 @@ function candidate(b,now) {
   const row={id:hash(url),title:text(b.title),url,at:now,seen:date(b.seen,now),comp:b.comp?citation(b.comp):null,
     soldAt:b.soldAt?date(b.soldAt,now):null,notes:b.notes?text(b.notes,380):'',quality:['strong','limited'].includes(b.quality)?b.quality:'unknown'};
   if (url===row.comp) invalid('Supply an independent sold comparison.');
+  if (b.category!=null) {
+    if (typeof b.category!=='string'||!Object.hasOwn(categories,b.category)) invalid('Choose a supported category.');
+    row.category=b.category;
+  }
   for(const f of fields) row[f]=price(b[f]);
   return row;
 }
@@ -54,15 +59,32 @@ function describe(r) {
   const net=spread!==null&&costs.every(k=>Number.isSafeInteger(r[k])) ? spread-r.fees-r.shipping-r.returns : null;
   const age=(Date.parse(r.seen)-Date.parse(r.soldAt))/DAY;
   let stage='ready';
-  if(r.outcome) stage='settled';
+  if(r.pass) stage='passed';
+  else if(r.outcome) stage='settled';
   else if(r.reviewed) stage='reviewed';
   else if(sources.some(k=>gaps.includes(k))) stage='sources';
   else if(costs.some(k=>gaps.includes(k))) stage='costs';
   else if(gaps.includes('notes')) stage='notes';
   return {...r,missing:gaps,stage,spread,net,compAgeDays:Number.isInteger(age)?age:null};
 }
+// Projections stay outside describe(): outstanding assignments hash its bytes.
+// A rejection must hold even with all missing expenses treated as zero.
+function project(row,now) {
+  const r=describe(row);
+  if(!r.pass && !r.reviewed && r.soldAt && (r.compAgeDays===null || r.compAgeDays<0 ||
+      Date.parse(r.seen)>now || now-Date.parse(r.soldAt)>=90*DAY)){
+    // Preserve the old sale for audit. It cannot justify a new decision.
+    return {...r,stage:'sources',stale:true,missing:[...r.missing,'freshSale']};
+  }
+  if (!r.sold || !r.ask) return r;
+  const model=screen(r);
+  const floor=r.ask+(r.fees??0)+(r.shipping??0)+(r.returns??0);
+  const canPass=!r.reviewed && !r.pass && !sources.some(k=>r.missing.includes(k)) &&
+    floor*5>r.sold*4;
+  return {...r,screen:model,canPass};
+}
 function rank(rows) {
-  return rows.filter(r=>r.reviewed).map(describe).filter(r=>!r.missing.length&&r.net!==null)
+  return rows.filter(r=>r.reviewed&&!r.pass).map(describe).filter(r=>!r.missing.length&&r.net!==null)
     .map(r=>({...r,margin:Math.round(10000*r.net/r.sold)/100}))
     .sort((a,b)=>b.margin-a.margin||b.net-a.net||a.id.localeCompare(b.id));
 }
@@ -110,7 +132,7 @@ function estimate(trial,action,now) {
   const changes=new Map();
   for(const id of ids) {
     const row=trial.rows.find(r=>r.id===id);
-    if(!row||describe(row).stage!=='costs')
+    if(!row||project(row,now).stage!=='costs')
       invalid('Select only unreviewed listings with source evidence and missing costs.');
     const values={fees:Math.round(row.sold*feeRate/10000)+fixedFee,shipping,returns:Math.round(row.sold*returnRate/10000)};
     const next={...row}, filled=costs.filter(k=>row[k]==null||row[k]==='');
@@ -153,7 +175,7 @@ function applyTrial(state, action, now) {
     const row=candidate(action,now);
     const old=trial.rows.findIndex(r=>r.id===row.id);
     if(old!==-1) {
-      if(action.replace!==row.id||trial.rows[old].reviewed) invalid('This listing has already been logged.');
+      if(action.replace!==row.id||trial.rows[old].reviewed||trial.rows[old].pass) invalid('This listing has already been logged.');
       retainOnEdit(trial.rows[old],row);
       trial.rows[old]=row;
     } else {
@@ -165,8 +187,15 @@ function applyTrial(state, action, now) {
   }
   const r=trial.rows.find(x=>x.id===action.id);
   if(!r) invalid('Unknown listing.');
-  if(action.type==='review'){
-    if(missing(r).length) invalid('Complete the comparison, dates, costs and assumptions first.');
+  if(r.pass) invalid('This listing was passed over for this trial.');
+  if(action.type==='pass'){
+    if(trial.check?.rows.some(x=>x.id===r.id)) invalid('Finish or release the assigned check first.');
+    if(!project(r,now).canPass) invalid('Check the dated comparison and costs. The evidence must rule out the target margin.');
+    const review=text(action.review,280);
+    if(action.checked!==true || review.length<10) invalid('Confirm the sources and explain why the listing misses the target.');
+    r.pass={at:now,review,reason:r.ask*5>r.sold*4?'price':'costs'};
+  } else if(action.type==='review'){
+    if(project(r,now).missing.length) invalid('Complete the current comparison, dates, costs and assumptions first.');
     if(r.reviewed) invalid('Already reviewed.');
     r.reviewed=now;
   } else if(action.type==='outcome'){
@@ -176,4 +205,4 @@ function applyTrial(state, action, now) {
     r.outcome={at:now, sale, net:sale-r.ask-r.fees-r.shipping-r.returns};
   } else invalid('Unknown paper trial action.');
 }
-module.exports={applyTrial,rank,describe,missing,invalid,text,citation,date,DAY};
+module.exports={applyTrial,rank,describe,project,missing,invalid,text,citation,date,DAY};
