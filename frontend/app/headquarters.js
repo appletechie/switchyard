@@ -81,7 +81,10 @@
     node.scrollTop=scroll;if(sub)node.querySelector('.hq-scroll').scrollTop=sub;
   }
   const avatar=a=>`<span class="hq-face"><img src="assets/sprites/approved_android/rot_south.png" data-agent="${esc(a.id)}" alt=""></span>`;
-  const reviews=()=>[...(ops?.approvals||[]),...(runtime?.worker?.reviews||[])
+  const reviews=()=>[...(ops?.approvals||[]),...(business?.research?.check?.proposals||[]).map(item=>({
+    id:item.id,kind:'paper',agentId:business.research.check.agentId,title:item.title,
+    at:business.research.history.find(r=>r.runId===business.research.check.runId)?.at
+  })),...(runtime?.worker?.reviews||[])
     .filter(r=>r.state==='pending').map(r=>({...r,id:r.runId,kind:'draft',title:r.name}))];
   const workRoute=x=>runtime?.worker?.routines?.find(r=>r.jobId===x?.id);
   const activeConstraints=()=>ops?.constraints?.filter(x=>x.active)||[];
@@ -165,23 +168,21 @@
       <section class="hq-data"><h3>${a.run?'Live execution':work?'Last execution':'Configuration'}</h3>
         ${kv('Harness',work?(work.harness||'Unknown'):(prefs?.runtime||'Choose in chat'))}
         ${kv('Model',work?(work.model||'Unreported'):(prefs?.model||a.model||'Default'))}
-        ${work?kv('Outcome',work.result||'In progress'):''}${next?kv('Next check',date(next.at)):''}
+        ${work?kv('Execution',work.execution||'In progress'):''}${work?.result?kv('Business outcome',work.result):''}${next?kv('Next check',date(next.at)):''}
         ${a.report?button('View evidence '+icon('next'),'report',a.report.id,'plain'):''}
         ${button('Profile & activity '+icon('next'),'details',a.id,'plain')}
       </section>
       <div class="hq-foot">${button(icon('chat')+'Chat','chat',a.id)}${button(icon('missions')+'Missions','page','Missions')}</div>`);
   }
   function renderTimeline(){
-    const filter={All:()=>true,Decisions:t=>/review|decision|approv|verdict|pending/.test(t.kind+' '+t.result+' '+t.title),Issues:t=>['blocked','partial'].includes(t.result)||['failed','refused'].includes(t.execution)||/decline|block|error/.test(t.kind),Completed:t=>t.result==='verified'||(t.execution==='succeeded'&&!['partial','blocked'].includes(t.result))};
-    const events=(ops?.timeline||[]).filter(filter[tab]).slice(0,70);
-    // Only combine adjacent repeats of the same decision. Retain every run and its evidence.
-    const rows=[];
-    for(const event of events){
-      const prev=rows.at(-1);
-      if(event.kind==='decision'&&prev?.kind==='decision'&&
-         ['source','runId','agentId','title','detail','result','execution'].every(k=>prev[k]===event[k]))prev.repeats++;
-      else rows.push({...event,repeats:1});
-    }
+    const filter={
+      All:()=>true,
+      Decisions:t=>t.kind==='decision',
+      Issues:t=>!t.resolved&&(['blocked','partial'].includes(t.result)||['failed','refused'].includes(t.execution)||t.malformedRepeat),
+      Verified:t=>t.result==='verified'
+    };
+    const rows=(ops?.timeline||[]).filter(filter[tab]).slice(0,70);
+    const outcome=t=>t.kind==='decision'?(t.resolved?'Resolved':t.execution):t.result||t.execution;
     const last=ops?.timeline?.[0];
     game.dataset.activity=logOpen?'open':'closed';
     put('#hq-log',`<div class="hq-head">
@@ -192,11 +193,39 @@
       ${!logOpen&&!last?'<small>Waiting for activity</small>':''}
       <div class="hq-tabs" ${logOpen?'':'hidden'}>${Object.keys(filter).map(k=>button(k,'filter',k,k===tab?'chosen':'')).join('')}</div></div>
       <div class="hq-scroll" id="hq-history" ${logOpen?'':'hidden'}>${rows.map(t=>button(`<time>${time(t.at)}</time><i class="dot ${esc(t.result||t.execution||'idle')}"></i><b>${esc(App.agentName(t.agentId)||t.source||'System')}</b>
-      <span>${esc(t.title||t.kind)}${t.repeats>1?` · ×${t.repeats}`:''}</span>${tag(t.result||t.execution||t.kind,t.result||'')}${icon('next')}`,'event',t.id)).join('')||nil(ops?'No matching events yet':'Connecting to the activity stream…')}</div>`);
+      <span>${esc(t.title||t.kind)}${t.repeats>1?` · ×${t.repeats}`:''}</span>${tag(outcome(t),t.resolved?'':t.result||'')}${icon('next')}`,'event',t.id)).join('')||nil(ops?'No matching events yet':'Connecting to the activity stream…')}</div>`);
   }
   const cover=(title,subtitle,cta='')=>`<div class="hq-cover"><div><h1>${esc(title)}</h1><p>${esc(subtitle)}</p></div>${cta}</div>`;
   const card=(title,body)=>`<article><h2>${esc(title)}</h2>${body}</article>`;
   const row=(title,sub,cta)=>`<div class="hq-row"><div><strong>${esc(title)}</strong><small>${esc(sub)}</small></div>${cta||''}</div>`;
+  const attemptText=x=>[x.execution,x.reason,date(x.at)].filter(Boolean).join(' · ');
+  function routineReceipt(r){
+    return (r?.attempt?kv('Latest attempt',attemptText(r.attempt)):'')+
+      (r?.deliveredAt?kv('Last delivered',date(r.deliveredAt)):'')+
+      (r?.deliveryFailed?nil('The latest delivery failed.'):'');
+  }
+  function operatorBrief(o){
+    const live=o.localBrief,saved=o.savedBrief;
+    if(!live)return '';
+    const missed=(o.routines||[]).filter(r=>['skipped','held','deferred'].includes(r.attempt?.execution));
+    const previous=saved&&o.routines?.find(r=>r.id===saved.jobId);
+    return kv('Runs · last 24 hours',fmt(live.succeeded)+' succeeded / '+fmt(o.usage.runs))+
+      kv('Latest findings',fmt(live.verified)+' verified · '+fmt(live.partial)+' partial · '+fmt(live.blocked)+' blocked'+
+        (live.unverified?' · '+fmt(live.unverified)+' unverified':''))+
+      (live.pausedLoops?kv('Paused loops',fmt(live.pausedLoops)):'')+
+      (o.constraints||[]).filter(c=>c.active).map(c=>row(c.label,c.detail,c.until?'Until '+esc(date(c.until)):'')).join('')+
+      (o.usage.sampleLimited?nil('Run counts cover the latest 500 records.'): '')+
+      (live.oldestAt?kv('Oldest report',date(live.oldestAt)):'')+
+      (missed.length?'<h3>Missed or deferred</h3>'+missed.map(r=>row(r.title,attemptText(r.attempt)+
+        (r.deliveredAt?' · Last delivered '+date(r.deliveredAt):' · No delivery recorded'))).join(''):'')+
+      (saved?'<details><summary>Saved local brief · '+esc(date(saved.at))+'</summary>'+
+        nil((previous?.title||'Scheduled review')+' skipped · '+saved.reason+'. Saved locally without a model call.')+
+        kv(saved.sampleLimited?'Sampled runs':'Prior 24 hours',fmt(saved.succeeded)+' succeeded / '+fmt(saved.runs))+
+        kv('Tool failures',fmt(saved.failedCalls)+' / '+fmt(saved.calls))+
+        kv('Paused loops',fmt(saved.pausedLoops))+
+        (saved.sources?kv('Missing or stale inputs',fmt(saved.missing)+' / '+fmt(saved.sources)):'')+
+        (saved.oldestAt?kv('Oldest usable input',date(saved.oldestAt)):'')+'</details>':'');
+  }
   function missions(b,o){
     return cover('Missions','Assign a specialist to a research desk. Review the evidence before awarding progress.',
       button(icon('add')+'Plan mission','plan','','primary'))+
@@ -206,10 +235,16 @@
     ${card('Reviewed findings',b.plans.filter(p=>p.receipt).slice(-8).reverse().map(p=>row(p.objective,p.receipt.review,button('Evidence','receipt',p.id))).join('')||nil('Approved findings will appear here.'))}
     ${card('Mission progress',o.quests.map(q=>`<details><summary>${esc(q.title)} ${tag(q.status==='done'?'Completed':q.steps.filter(s=>s.status==='verified').length+' / '+q.steps.length+' verified')}</summary>${q.steps.map(s=>row(s.label,'',s.status==='reported'?button('Review step','step',JSON.stringify([q.id,s.key])):tag(s.status,s.status))).join('')}</details>`).join('')+button('Open mission log','term','quests'))}
     ${card('Workshop',o.workshop.slice(0,12).map(w=>row(w.title,w.placement==='unknown'?'Installation unverified':w.placement==='branch'?'Branch · '+w.branch:'Saved copy',tag(w.status))).join('')+button('Open deliverables','term','deliverables'))}</div>
-    <div>${card('Specialist reports',o.reports.map(r=>row(r.title,date(r.at)+' · '+r.result,button('Read','report',r.id))).join('')||nil('No reports recorded yet.'))}
+    <div>${o.localBrief?card('Operator brief',operatorBrief(o)):''}
+    ${card('Specialist reports',o.reports.map(r=>row(r.title,date(r.at)+' · Run '+r.execution+' · Finding '+r.result,button('Read','report',r.id))).join('')||nil('No reports recorded yet.'))}
+    ${b.research?.history.length?button('Report history','reportHistory'):''}
     ${card('Next scheduled work',o.nextWork.map(x=>{
       const route=workRoute(x);
-      return row(x.title,[App.agentName(x.agentId),route?.runtime,route?.model,route?.reason].filter(Boolean).join(' · '),esc(date(x.at)));
+      const receipt=o.routines?.find(r=>r.id===x.id);
+      return row(x.title,[App.agentName(x.agentId),route?.runtime,route?.model,route?.reason,
+        receipt?.attempt&&'Last attempt '+attemptText(receipt.attempt),
+        receipt?.deliveredAt&&'Last delivered '+date(receipt.deliveredAt),
+        receipt?.deliveryFailed&&'Delivery failed'].filter(Boolean).join(' · '),esc(date(x.at)));
     }).join('')+button('Routine approvals','draft'))}
     ${card('Research loops',o.loops.map(l=>row(l.title,l.reason,tag(l.state))).join('')+button('Manage loops','term','loops'))}</div></div>`;
   }
@@ -237,13 +272,13 @@
     const context=b.trial&&related?card('Specialist activity',
       row(related.title,date(related.at)+' · '+related.result,button('Read','report',related.id))+
       nil(related.at<b.trial.start?'This report predates the trial. Draft a check for the current listings.':
-        'Routine reports are separate from the trial. Check the exact product and date before using a finding.')+
+        'Only assigned runs can suggest changes. Check the exact product and date before accepting.')+
       (next?kv('Next routine',date(next.at)):'')
     ):'';
     return cover('Finance','Paper outcomes and game credits never enter your private ledger.',tag('USD · '+f.month+' UTC'))+
       `<div class="hq-columns hq-finance"><div>${paper.overview(b)}
       ${b.archives.map(a=>card('Trial ended '+date(a.end),a.ranks.map(r=>kv(r.title,r.margin+'%')).join('')||nil('No rankings.'))).join('')}</div>
-      <div>${context}${card('Realized profit',`<div class="hq-profit">${usd(f.realized)}</div>${f.available?
+      <div>${paper.checks(b)}${context}${card('Realized profit',`<div class="hq-profit">${usd(f.realized)}</div>${f.available?
         kv('Transactions',f.count)+kv('Recorded net',usd(f.recordedNet))+(f.reconciledAt?nil('Confirmed '+date(f.reconciledAt)):nil(f.eligible?'Awaiting your statement reconciliation.':f.count?'Estimated fees need actual amounts.':'No transactions recorded.'))+
         (f.eligible&&!f.reconciledAt?button('Review reconciliation','reconcile'):''):nil(f.reason) }`)}
       ${card('Monthly budgets',f.lanes.map(l=>`<section>${kv(lanes[l.id],usd(l.spent)+' / '+usd(l.cap))}${meter(l.spent,l.cap)}${kv('Recorded net',usd(l.net))}</section>`).join('')+
@@ -286,7 +321,7 @@
       field('notes','Assumptions and uncertainty','text',r.notes,false)+
       select('quality','Evidence quality',[['unknown','Unknown'],['limited','Limited'],['strong','Strong']],r.quality),'Save paper listing',r.id));
   }
-  const paper=createPaperDesk({esc,usd,date,icon,button,tag,nil,kv,form,field,open,card,row});
+  const paper=createPaperDesk({esc,usd,date,icon,button,tag,nil,kv,form,field,open,card,row,select});
   function showLimits(){
     const u=ops.usage,n=ops.night;
     open('Automation and limits',kv('Daily cycles',fmt(n.used)+' of '+fmt(n.limit))+kv('Daily reset',date(n.resetsAt))+
@@ -302,8 +337,8 @@
   }
   function showReviews(id){
     const list=reviews().filter(x=>!id||x.agentId===id);
-    const impact={prompt:'Execution is waiting for your approval',summon:'A teammate needs your input',workshop:'Decide whether to keep this deliverable',draft:'The next run waits for draft review',quest:'Check the evidence before awarding progress'};
-    open('Review queue',list.map(x=>row(x.title,(impact[x.kind]||x.kind)+' · '+date(x.at),button('Review',x.kind==='draft'?'draft':'openReview',x.id))).join('')||
+    const impact={paper:'Check the proposed paper inputs before applying them',prompt:'Execution is waiting for your approval',summon:'A teammate needs your input',workshop:'Decide whether to keep this deliverable',draft:'The next run waits for draft review',quest:'Check the evidence before awarding progress'};
+    open('Review queue',list.map(x=>row(x.title,(impact[x.kind]||x.kind)+' · '+date(x.at),button('Review',x.kind==='paper'?'proposal':x.kind==='draft'?'draft':'openReview',x.id))).join('')||
       nil('No decisions are waiting.'));
   }
   function panelHead(label){
@@ -342,6 +377,7 @@
       const reports=(ops?.reports||[]).filter(r=>['partial','blocked'].includes(r.result));
       body='<h3>Agent holds</h3>'+(held.map(a=>row(a.name,a.reason,button('Inspect','select',a.id))).join('')||nil('No agent holds right now.'))+
         (business?.trial?trialLink(business.trial):'')+
+        (ops?.localBrief?'<h3>Operator brief</h3>'+operatorBrief(ops):'')+
         '<h3>Last routine results</h3>'+nil('A routine can finish without resolving the research question.')+
         (reports.map(r=>row(r.title,r.result+' · '+date(r.at),button('Read','report',r.id))).join('')||nil('No unresolved reports.'))+
         button('Automation limits','limits');
@@ -358,12 +394,20 @@
   }
   function detail(t){
     if(!t)return;
-    return kv('Agent',App.agentName(t.agentId)||t.agentId||t.source||'System')+kv('When',date(t.at))+
+    if(t.kind==='decision')return kv('When',date(t.at))+kv('Decision',t.execution)+
+      (t.resolved?nil('This wait has ended.'):'')+(t.until?kv('Release time',date(t.until)):'')+
+      (t.repeats>1?kv('Recorded decisions',fmt(t.repeats)):'')+(t.detail?nil(t.detail):'');
+    const receipt=t.jobId?ops?.routines?.find(r=>r.id===t.jobId):null;
+    return routineReceipt(receipt)+kv('Agent',App.agentName(t.agentId)||t.agentId||t.source||'System')+kv('When',date(t.at))+
       kv('Execution',t.execution||'No run')+kv('Business outcome',t.result||'Unverified')+kv('Model',t.model||'Unknown')+kv('Harness',t.harness||'Unknown')+
       (t.tokens!=null?kv('Tokens',fmt(t.tokens)):'')+(t.tool?kv('Tool',t.tool):'')+nil(t.summary||t.detail)+
+      (t.suppressed?kv('Duplicate calls avoided',fmt(t.suppressed)):'')+
+      (t.malformedRepeat?nil('Repeated tool calls had invalid arguments. Check the request before retrying.'):'')+
       (t.blockers||[]).map(x=>row('Blocker',x)).join('')+(t.evidence||[]).map(x=>row(x.kind,x.label)).join('')+
+      (t.findings||[]).map(v=>row(v.field+(v.cents!=null?' · '+usd(v.cents/100):''),
+        'Item '+v.listing.slice(0,8)+' · '+v.source+' · '+v.observed+' · Agent confidence '+(v.confidence||'unknown'))).join('')+
       (t.guidance?.length?'<h3>Next steps</h3>'+t.guidance.map(nil).join(''):'')+
-      (t.runId?kv('Run ID',t.runId):'')+(team.some(a=>a.id===t.agentId)?button('Open conversation','chat',t.agentId):'');
+      (t.runId?kv('Run ID',t.runId):'')+(t.jobId&&t.runId?button('Read reply','reply',t.runId):'')+(team.some(a=>a.id===t.agentId)?button('Open conversation','chat',t.agentId):'');
   }
   function move(name){
     $('#hq-notice').hidden=true;
@@ -391,11 +435,11 @@
     if(picked)panelOpener=[...$('#hq-team').querySelectorAll('[data-hq=select]')].find(b=>b.dataset.id===id);
   }
   function showAssignment(p){
-    const candidates=ops.reports.filter(r=>r.agentId===p.agentId&&r.at>=p.created&&['partial','verified'].includes(r.result)&&r.evidence.some(e=>e.kind==='citation'));
+    const candidates=(business.research?.history||ops.reports).filter(r=>r.agentId===p.agentId&&r.at>=p.created&&['partial','verified'].includes(r.result)&&r.evidence.some(e=>e.kind==='citation'));
     const runs=ops.timeline.filter(t=>t.kind==='run'&&t.runId&&t.source!=='routine'&&t.agentId===p.agentId&&
       t.at>=p.created&&(!t.startedAt||t.startedAt>=p.created)&&t.execution==='succeeded'&&t.result!=='blocked');
     open(p.title,nil(p.objective)+button('Prepare in chat','prepare',p.id,'primary')+
-      (candidates.length?form('complete',select('reportId','Evidence from this specialist',candidates.map(r=>[r.id,r.title]))+
+      (candidates.length?form('complete',select('reportId','Evidence from this specialist',candidates.map(r=>[r.id,r.title+' · '+date(r.at)]))+
         field('review','Which finding did you verify against this objective?'),'Confirm evidence',p.id):'')+
       (runs.length?'<h3>Verify a finding from chat</h3>'+form('confirmFinding',
         select('runId','Completed run',runs.map(r=>[r.runId,[date(r.at),r.harness,r.model,r.runId.slice(-6)].filter(Boolean).join(' · ')]))+
@@ -440,6 +484,8 @@
     if(type==='staff')b.agentId=id;
     if(type==='confirmFinding')b.checked=true;
     if(type==='add')b.replace=id;
+    if(type==='acceptCheck')b.checked=f.elements.checked.checked;
+    if(type==='assignCheck')b.ids=new FormData(f).getAll('ids');
     if(type==='estimate'){
       b.ids=new FormData(f).getAll('ids');
       b.confirmed=f.elements.confirmed.checked;
@@ -533,6 +579,35 @@
         el.dispatchEvent(new Event('input',{bubbles:true}));el.focus();
       }
       if(k==='train'||k==='buy'||k==='collect'||k==='start'||k==='cancel')await action(k,{tree:id,item:id,id});
+      if(k==='assignCheck')paper.assign(b);
+      if(k==='proposal'){if(page!=='Finance')move('Finance');paper.proposal(b,id);}
+      if(k==='releaseCheck')open('Release paper check?',form('releaseCheck',
+        nil('Clear this selection and any pending proposals. This does not cancel an active run or remove its report.'),'Release selection'));
+      if(k==='reportHistory')open('Report history',nil('Up to 13 results per routine. Most recent 100 shown.')+
+        b.research.history.map(r=>row(r.title,date(r.at)+' · '+r.result,button('Details','pastReport',r.id))).join(''));
+      if(k==='pastReport'){
+        const report=b.research.history.find(x=>x.id===id);
+        if(report)open(report.title,detail(report)+button('Back to history','reportHistory'));
+      }
+      if(k==='reply'){
+        const record=b.research.history.find(x=>x.runId===id)||b.trial?.reviews?.find(x=>x.runId===id)||
+          (b.research.check?.runId===id?b.research.check:null);
+        if(!record)throw Error('This report is unavailable. Check the routine conversation.');
+        target.disabled=true;
+        try{
+          const query=new URLSearchParams({agent:record.agentId,stream:'cron-'+id,runId:id,limit:'500'});
+          const data=await api('transcript?'+query);
+          if(!target.isConnected)return;
+          const replies=data.turns.filter(t=>t.role==='assistant'&&t.sourceRunId===id&&typeof t.content==='string'&&t.content.trim());
+          const reply=replies.filter((t,i)=>i===replies.length-1||t.content.includes('SY_FINDING ')).map(t=>t.content).join('\n\n');
+          const box=document.createElement('details');
+          const title=document.createElement('summary'),body=document.createElement('p');
+          title.textContent='Specialist reply · '+id.slice(0,8);
+          body.textContent=reply||'No retained answer. Verify the source in the original conversation before accepting.';
+          box.className='hq-source-reply';box.open=true;box.append(title,body);
+          target.after(box);target.hidden=true;title.tabIndex=0;title.focus();
+        }finally{target.disabled=false;}
+      }
       if(k==='listing')paper.show(b,id);
       if(k==='trial-filter'){paper.setFilter(id);render();}
       if(k==='costs')paper.costs(b,id);

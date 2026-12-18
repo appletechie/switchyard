@@ -3,6 +3,7 @@
 // A fire can finish successfully and still be blocked on evidence. Keep this
 // projection out of the retry, delivery and approval decisions. Never preserve
 // raw output, commands, URLs, model reasoning or tool arguments in this record.
+const { fingerprint, findingsFor } = require('./research-findings');
 const { unavailable } = require('./loopjob');
 const { createHash } = require('node:crypto');
 
@@ -23,7 +24,7 @@ function citation(value) {
 function sourceReceipts() {
   const byRun = new Map();
   return {
-    observe(runId, call, result) {
+    observe(runId, call, result, at = Date.now()) {
       if (!runId || !result?.ok || result.isError || call?.name !== 'web_fetch' ||
           !/^[1-9]\d* chars via /i.test(result.summary || '')) return;
       const label = citation(call.args?.url);
@@ -32,7 +33,12 @@ function sourceReceipts() {
         if (byRun.size >= 256) byRun.delete(byRun.keys().next().value);
         byRun.set(runId, new Set());
       }
-      if (byRun.get(runId).size < 24) byRun.get(runId).add(label);
+      const reads = byRun.get(runId);
+      if (reads.size >= 24 || reads.urls?.size >= 24) return;
+      reads.add(label);
+      // Ordinary citation labels intentionally ignore queries. A proposed
+      // listing change needs an exact URL match, including the query.
+      (reads.urls ??= new Map()).set(fingerprint(call.args.url), { label, at });
     },
     get(runId) { return byRun.get(runId); }
   };
@@ -172,6 +178,18 @@ function withReports(jobs, recentRows, sources) {
     if(!pending.has(j))return j;
     const report=fromFire(j, rows.get(j.lastRunId), sources?.get(j.lastRunId));
     const previous=j.operationsReport;
+    if (report.execution === 'succeeded' && j.lastStatus === 'ok' && rows.get(j.lastRunId)?.outcome === 'succeeded' &&
+        rows.get(j.lastRunId)?.cronJobId === j.id &&
+        rows.get(j.lastRunId)?.agentId === report.agentId) {
+      const items = findingsFor(j.lastOutput || '', sources?.get(j.lastRunId), report.at);
+      if (items.length) {
+        report.findings = items;
+        // A blocked lead need not invalidate a separate, sourced observation.
+        // No observation can complete a mission without operator review.
+        if (report.result !== 'verified') report.result = 'partial';
+        report.summary = items.length + ' sourced observation' + (items.length === 1 ? '' : 's') + ' for review.';
+      }
+    }
     const citations=r=>array(r.evidence).filter(e=>e.kind==='citation').map(e=>e.label).sort().join('\n');
     if(previous && previous.agentId===report.agentId && previous.jobId===report.jobId &&
       previous.result===report.result && report.result!=='verified' &&
@@ -181,7 +199,9 @@ function withReports(jobs, recentRows, sources) {
         ? 'Same sources as the previous report. Compare an independent source before repeating this search.'
         : 'The previous attempt hit this blocker too. Check source access or change the research brief.');
     }
-    return {...j,operationsReport:report};
+    const history = [previous, ...(j.operationsHistory || [])].filter(r =>
+      r && r.agentId === report.agentId && r.jobId === report.jobId && r.runId !== report.runId).slice(0, 12);
+    return {...j, operationsReport:report, operationsHistory:history};
   });
 }
 

@@ -11,6 +11,72 @@ services:
     mem_limit: 2g
     pids_limit: 256
     stop_grace_period: 30s
+    healthcheck:
+      interval: 20s
+      timeout: 12s
+      retries: 3
+      start_period: 35s
+      test:
+        - CMD
+        - node
+        - -e
+        - |
+          // Rehearsal only. Read the local synthetic workspace once per boot.
+          const fs = require('node:fs');
+          const hash = input => require('node:crypto').createHash('sha256').update(input).digest('hex');
+          const ok = require('node:assert').ok;
+          let phase = 'health';
+          async function check() {
+            let headers = {};
+            const get = async path => {
+              const response = await fetch('http://127.0.0.1:8787' + path, { headers, signal: AbortSignal.timeout(4000) });
+              ok(response.ok);
+              return response;
+            };
+            ok((await (await get('/api/health')).text()).trim() === 'ok');
+            const record = '/tmp/rehearsal-summary.json';
+            if (fs.existsSync(record)) return console.log(fs.readFileSync(record, 'utf8'));
+            phase = 'assets';
+            const html = await (await get('/')).text();
+            const upgraded = html.includes('/shared/paper-screen.js');
+            const files = ['app/paper-desk.js', 'app/headquarters.js', 'app/harness-picker.js', 'css/headquarters.css'];
+            if (upgraded) files.push('shared/paper-screen.js');
+            const assets = require('node:crypto').createHash('sha256');
+            for (const name of files) assets.update(Buffer.from(await (await get('/' + name)).arrayBuffer()));
+            phase = 'operations';
+            headers = { 'X-Switchyard-Token': html.match(/__SWITCHYARD_API_TOKEN__\s*=\s*["']([^"']+)/)[1] };
+            const ops = await (await get('/api/operations/status')).json();
+            const business = await (await get('/api/business')).json();
+            const runtimes = await (await get('/api/runtimes')).json();
+            phase = 'events';
+            const events = await get('/api/channels/events');
+            ok(events.headers.get('content-type').includes('text/event-stream'));
+            await events.body.cancel();
+            phase = 'trial';
+            if (upgraded) {
+              // This fixture stays in memory. Never send it to the running server.
+              const { fresh, accept } = require('./sidecar/business');
+              const { project } = require('./sidecar/business-trial');
+              const now = Date.now();
+              const seen = new Date(now).toISOString().slice(0,10);
+              const ctx = { now, verified: [], jobs: [], reports: [], finance: {} };
+              const sample = { url: 'https://example.org/listing', title: 'Sample', seen, soldAt: seen,
+                comp: 'https://example.org/closed', quality: 'limited', ask: 20, sold: 24 };
+              const initial = accept(fresh(), { type: 'start', rev: 0, rows: [sample] }, ctx);
+              const row = project(initial.trial.rows[0], now);
+              ok(row.canPass && !row.screen.meets && row.fees === null);
+              const result = accept(initial, { type: 'pass', id: row.id, checked: true,
+                rev: initial.rev, review: 'Synthetic example exceeds target costs.' }, ctx);
+              ok(result.trial.rows[0].pass.reason === 'price' && result.credits === 10);
+            }
+            const rows = business.trial?.rows || [];
+            const summary = JSON.stringify({ assets: assets.digest('hex'), upgraded, sse: true,
+              rows: rows.length, rev: business.rev, ids: hash(JSON.stringify(rows.map(r => r.id))),
+              active: ops.active.length, scheduler: ops.health.scheduler, worker: runtimes.worker?.mode });
+            fs.writeFileSync(record, summary, { mode: 0o600 });
+            console.log(summary);
+          }
+          check().catch(() => { console.error('Rehearsal failed at', phase); process.exit(1); });
     security_opt:
       - no-new-privileges:true
       - seccomp=./deploy/chromium-seccomp.json

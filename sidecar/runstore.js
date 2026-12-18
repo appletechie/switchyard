@@ -227,6 +227,7 @@
       if (!callId || !name) continue;
       out.push({
         callId, name, ok: !!t.ok, isError: !!t.isError, ...(t.incomplete ? { incomplete: true } : {}),
+        ...(Number.isSafeInteger(t.duplicatesSuppressed) && t.duplicatesSuppressed > 0 ? { duplicatesSuppressed: t.duplicatesSuppressed } : {}),
         ms: nonnegative(t.ms), summary: str(t.summary).slice(0, TOOL_SUMMARY_MAX),
         startedAt: nonnegative(t.startedAt), endedAt: nonnegative(t.endedAt)
       });

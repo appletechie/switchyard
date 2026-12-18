@@ -394,6 +394,7 @@ const { makeLoopDriver } = require('./loopjob-driver.js'); // LOOPS: the verdict
 const loopcheck = require('./loopjob-check.js');           // LOOPS: pure host-check verdict + tamper guard
 const loopgit = require('./loopgit.js');                   // LOOPS: pure git harvest decision (branch, pathspec, undo plan)
 const nightshift = require('./nightshift.js');            // NS-1: pure planner for the server-owned night-shift driver
+const NightResearch = require('./nightshift-research.js');
 const LocalDay = require('./localday.js');
 const PriorWork = require('./priorwork.js');              // the night shift's memory of earlier builds + the near-duplicate veto                // the LOCAL calendar-day key (leash/focus/tonight) — offset injected below
 const { makeNightshiftDriver } = require('./nightshift-driver.js'); // NS-1: the restart-safe idle-autonomy tick driver
@@ -10071,7 +10072,7 @@ function unattendedHold(origin, ctx) {
 }
 
 // a hold's ledger row where no driver writes one (a routine fire, a chained build). `key` folds a hold that repeats unchanged
-// (a one-shot retried, the next occurrence of a held routine) into the row already written; '' writes every time.
+// (such as a one-shot retry) into the row already written; '' writes every time.
 const unattendedHeldRows = new Map();   // key -> the hold last written for it
 function ledgerUnattendedHold(key, row, hold) {
   const said = hold.binding + '|' + hold.say;
@@ -10090,7 +10091,14 @@ function holdRoutineFire(job, route) {
   const spendsNothing = !!job && job.runsLine !== true && (job.noAgent === true || runsAsCommand(String((route && route.prompt) || ''), job.script));
   const hold = spendsNothing ? null : unattendedHold(job && job.meta && job.meta.workshop === true ? 'workshop' : 'routine', { provider: route && route.provider });
   if (!hold) { unattendedHeldRows.delete('cron:' + id); return null; }
-  ledgerUnattendedHold('cron:' + id, { source: 'cron', jobId: id, agentId: String((job && job.agentId) || '') }, hold);
+  // A separate scheduled slot is a separate skipped attempt. Keep deduplication
+  // for one-shot retries, where the scheduler is still trying the same slot.
+  const once = job.schedule?.kind === 'once';
+  if (OperationsReview.isReview(job) && !job.runsLine) {
+    try { Object.assign(hold.ledger, OperationsReview.briefReceipt(job, cronJobs, operationsReview())); }
+    catch (e) { failNote('operations.heldBrief', e); }  // reporting must never change the admission decision
+  }
+  ledgerUnattendedHold(once ? 'cron:' + id : '', { source: 'cron', jobId: id, agentId: String(job.agentId || '') }, hold);
   return hold;
 }
 
@@ -10203,6 +10211,7 @@ function autonomyLedgerAppend(entry) {
     if (e.why.title) detail.waitingOn = String(e.why.title);
     if (e.why.runId) detail.waitingRunId = String(e.why.runId);
   }
+  if (e.binding === NightResearch.BINDING && e.why) detail.note = e.why.note;
   // W3.1: a beat held by the unattended hold names what it rests on — the window reading (provider, sign-in, window, %, the reset,
   // when it was read, its source) or the rail count — and says it in words
   if ((e.binding === UnattendedAdmission.WINDOW_RESERVE || e.binding === UnattendedAdmission.UNATTENDED_RAIL) && e.why) {
@@ -11385,8 +11394,22 @@ function nightshiftPrecheck() {
     // it read has changed since — this one would spend its call and its leash unit to end the same way. Held before the spend.
     const futile = futileBeatHold(NIGHTSHIFT_AGENT);
     if (futile) return futile;
-    return { ok: true };
+    return nightResearchAdmission() || { ok: true };
   } catch (_) { return { ok: false, reason: 'precheck-error' }; }
+}
+
+// Resolve the next focus the same way the beat would, without writing focus
+// state from status. Skip the full resolver when today's focus is still live.
+function nightResearchAdmission(focus, consumed = nightshiftState.researchKeys) {
+  if (!nightshiftBeatBuilds(NIGHTSHIFT_AGENT)) return null;
+  const quests = questStore.list().filter(questActionable);
+  if (!quests.some(NightResearch.isShortlist)) return null;
+  if (focus === undefined) {
+    const now = Date.now();
+    const cached = nightfocus.ensureFocus(nightFocusState, { quests }, { now });
+    focus = cached.resolved ? resolvedNightFocusCandidate(nightFocusState).focus : cached.focus;
+  }
+  return NightResearch.admit(focus, quests, scope => businessService().researchSignal(scope), consumed);
 }
 
 // the READINESS view for the status route — the SAME computation nightshiftPrecheck gates on, exposed as provable
@@ -11615,6 +11638,16 @@ async function runNightshiftActShift(opts) {
   // harness scan — the beat then patches the REAL repo state instead of guessing. The scan consults blessedRoots()
   // directly and NEVER blesses a new root; a non-blessed / non-project focus simply yields no snapshot.
   const foc = resolveNightFocus();
+  // Reading the live focus here also covers a retired steer that the pure
+  // precheck could not resolve. A changed focus cannot spend another's input.
+  let research = null;
+  if (opts.origin === 'nightshift') {
+    const admission = nightResearchAdmission(foc.focus, []);
+    if (admission?.ok === false || admission?.researchKey !== opts.researchKey)
+      return { delivered: false, reason: NightResearch.BINDING };
+    research = NightResearch.assignment(admission, scope => businessService().researchContext(scope));
+    if (opts.researchKey && !research) return { delivered: false, reason: NightResearch.BINDING };
+  }
   const focusHeader = foc.focus ? nightFocusLine(foc.focus) : '';
   ledgerNightFocus(agentId, foc);
   const priorTonight = nightFocusPriorTonight();
@@ -11623,8 +11656,10 @@ async function runNightshiftActShift(opts) {
   const priorBuilds = PriorWork.promptLines(priorWork, Date.now());
   const { projectSnapshot, targetRoot } = await resolveProjectPatchTarget(foc);
 
-  const cRes = await nightshiftChat({ agentId, system, signal, broadcast: !!opts.broadcast, ...packQuotes(pack), messages: [{ role: 'user', content: Autopilot.buildCandidateDirectiveV2({ beliefs, activity, threads, eligible, focusHeader, priorTonight, priorBuilds, projectSnapshot, initiative: currentInitiative() }) }] });
-  if (cRes.error) return { delivered: false, reason: cRes.error };
+  // A reviewed shortlist already specifies the deliverable. Keep its evidence
+  // out of brainstorming, queue details and the recommendation ledger.
+  const cRes = research ? null : await nightshiftChat({ agentId, system, signal, broadcast: !!opts.broadcast, ...packQuotes(pack), messages: [{ role: 'user', content: Autopilot.buildCandidateDirectiveV2({ beliefs, activity, threads, eligible, focusHeader, priorTonight, priorBuilds, projectSnapshot, initiative: currentInitiative() }) }] });
+  if (cRes?.error) return { delivered: false, reason: cRes.error };
   // NS-5b: the PROJECT SNAPSHOT lines (real git status / TODO markers the harness READ) join the grounding-veto
   // evidence pool, so a candidate that grounds itself in the actual repo state (e.g. a planted TODO) survives the
   // veto — while still-invented grounding dies. The snapshot is harness-read truth, never model improv, so it is
@@ -11634,13 +11669,18 @@ async function runNightshiftActShift(opts) {
   // dropped here; the harness-read project snapshot counts as focus evidence for a project focus.
   const offFocus = [];
   const focusEvidence = projectSnapshot ? projectSnapshot.split(/\r?\n/).map(x => x.trim()).filter(Boolean) : [];
-  const candidates = nightshiftUndeclined(agentId, Autopilot.parseCandidates(cRes.text, { eligible, beliefs, activity: vetoActivity, threads, focus: foc.focus || null, focusEvidence, onDrop: (c) => offFocus.push(c.title) }));
+  const candidates = nightshiftUndeclined(agentId, research
+    ? [{ title: foc.focus.label, grounds: focusHeader, archetype: 'advance-goal', spec: research.spec }]
+    : Autopilot.parseCandidates(cRes.text, { eligible, beliefs, activity: vetoActivity, threads, focus: foc.focus || null, focusEvidence, onDrop: (c) => offFocus.push(c.title) }));
+  if (research && candidates.length && priorWork.some(p => (p.status === 'kept' || p.status === 'implemented') && PriorWork.baseTitle(p.title) === candidates[0].title))
+    candidates[0].title = PriorWork.CONTINUE_PREFIX + candidates[0].title;
   ledgerOffFocus(agentId, foc, offFocus);
   // the HOST-ENFORCED near-duplicate veto: a re-proposed prior build becomes "Continue: <it>" (newest undecided) or
   // is dropped (kept/discarded/queued/failed) — the model's courtesy above is not the guarantee, this is.
   const priorVeto = PriorWork.veto(candidates, priorWork);
   ledgerPriorWorkVeto(agentId, priorVeto);
-  const sel = Autopilot.scoreAndSelect(priorVeto.candidates, { weights: nightshiftPreferenceWeights() });
+  const sel = research ? { selected: priorVeto.candidates[0], reason: 'no-candidates' }
+    : Autopilot.scoreAndSelect(priorVeto.candidates, { weights: nightshiftPreferenceWeights() });
   if (!sel.selected) return { delivered: false, reason: sel.reason };
   // the beat's reason-only calls took a while: read the room again, fresh, BEFORE anything is picked, queued or claimed. A floor that went held
   // since the first read ends the beat here with the queue and the threads exactly as they were.
@@ -11684,7 +11724,9 @@ async function runNightshiftActShift(opts) {
     try { seed = await seedContinueDir(agentId, continueOf.runId, runId); } catch (_) { seed = null; }
     continueFrom = Object.assign({ title: continueOf.title, where: continueOf.where }, seed || {});
   }
-  const prompt = NIGHTSHIFT_ACT_MARK + '\n' + Autopilot.buildDoDirectiveV2(sel.selected, { runId, dir, backlogId, focusHeader, projectSnapshot, targetRoot, initiative: currentInitiative(), continueFrom });
+  const prompt = NIGHTSHIFT_ACT_MARK + '\n' + (research
+    ? NightResearch.directive(research, { agentId, runId, backlogId, title, dir })
+    : Autopilot.buildDoDirectiveV2(sel.selected, { runId, dir, backlogId, focusHeader, projectSnapshot, targetRoot, initiative: currentInitiative(), continueFrom }));
   const ac = signal ? null : new AbortController();
   const sig = signal || (ac && ac.signal);
   const actRun = runTable.admit({ runId: runId, agentId, startedAt: Date.now(), source: 'nightshift', blocksGroup: true }, ac ? { signal: ac.signal, stop: () => ac.abort() } : null);
@@ -11696,8 +11738,9 @@ async function runNightshiftActShift(opts) {
       messages: [{ role: 'user', content: prompt }],
       agentId, isTask: true, emit: (typeof opts.emit === 'function' ? opts.emit : function () {}), signal: sig,
       runId, streamId: 'nightshift-act-' + runId, surface: 'autonomous', trigger: 'nightshift', broadcast: !!opts.broadcast,
+      ...(research ? { initialTaint: 'reviewed research data', untrustedEntry: true } : {}),
       ...packQuotes(pack),   // the sessions its activity came from (commit 11)
-      reflect: true,   // a night shift does real work; what it learns is durable memory, not scratch (see the reflect note on /api/run)
+      reflect: !research,   // keep reviewed listing inputs out of automatic memory extraction
       station: room.station   // read above, before the pick, the queued row and the claim
     });
   } catch (e) { threw = e; }
@@ -11710,12 +11753,12 @@ async function runNightshiftActShift(opts) {
   //    marked built (feeds /pending), workshop.built fires (the return card renders it), and the ledger records an
   //    'act' with the artifact path(s) + runId. On no-manifest the claim releases (counts an attempt → eventual park).
   const manifest = await validateWorkshopManifest(agentId, runId);
-  if (!manifest) {
+  if (!manifest || (research && !NightResearch.matchesDocument(research, manifest))) {
     // a build SOMEONE STOPPED (E-STOP, a desk STOP: its run ended 'cancelled') is no failed attempt (review r7): the item goes back to the
     // queue uncounted, never toward the MAX_BUILD_ATTEMPTS park
     const stoppedBuild = awayBuildStopped(ran, threw, sig);
     try { await workshopStore.releaseClaim(agentId, runId, { failed: !stoppedBuild }); } catch (_) {}
-    return { delivered: false, reason: stoppedBuild ? 'stopped' : threw ? 'run-failed' : 'no-manifest', runId };
+    return { delivered: false, reason: stoppedBuild ? 'stopped' : threw ? 'run-failed' : research ? 'research-document-missing' : 'no-manifest', runId };
   }
   // the build-landed moment (manifest just disk-validated) — stamped durably on the backlog item AND onto the
   // emitted manifest, so every surface (rail session, /pending, /deliverables) shows the REAL production time.
@@ -11733,7 +11776,9 @@ async function runNightshiftActShift(opts) {
   manifest.because = workshopBecause({ grounds: sel.selected.grounds, detail: sel.selected.spec, title: manifest.title });
   // FREE = FINISHED (same as runWorkshopShift): a plan is an intermediate step at the top rung, so chain into the
   // build and deliver the thing. A failed chain still delivers the plan — never an empty morning.
-  if (planAutoBuildAtFree(manifest)) {
+  // A research cycle may leave a plan for review, never self-authorize its
+  // follow-up build on the same evidence.
+  if (!opts.researchKey && planAutoBuildAtFree(manifest)) {
     let chained = null;
     // W3.1: the build a FREE plan chains into is an away build of its own, asked before it spends (a beat fired by hand never is):
     // held, the plan is delivered as it stands and the row names the reading
@@ -25224,6 +25269,7 @@ async function runOnce(o) {
       }, { message:MANAGED_DISABLED, reason:'error', failureCode:'managed_disabled' });
       return { reason:'error', text:'' };
     }
+    if (o.cronJobId && !o.externalHarness && !o.noAgent) o = await businessService().prepareRoutine(o);
     return await runOnceQueued(o, run);
   }
   catch (e) { threw = e || new Error(String(e)); throw e; }   // the throw still reaches the caller: its own bookkeeping reads it
@@ -30622,6 +30668,10 @@ function nightshiftSnapshot(now, compact = false) {
   out.workshopGranted = wsGranted;
   // the beat's own predicate (nightshiftBeatBuilds), so status can never name a mode the beat or its futile-beat hold disagrees with
   out.buildMode = (() => { try { return nightshiftBeatBuilds(NIGHTSHIFT_AGENT, summary); } catch (_) { return false; } })() ? 'build' : 'draft';
+  try {
+    out.researchHold = decision?.binding === NightResearch.BINDING ? decision.why?.note
+      : (out.active && out.buildMode === 'build' && !out.inFlight ? nightResearchAdmission()?.why?.note : null) || null;
+  } catch (_) { out.researchHold = 'Research inputs could not be checked. Night Shift will retry the check.'; }
   out.draftReason = out.buildMode === 'build' ? null : (summary.buildsUnattended ? 'no-workshop-grant' : 'reach');
   // the readiness detail behind a binding:'readiness' stand-down (dims usable / recent runs vs the hot bars).
   out.readiness = nightshiftReadinessView();
@@ -33868,7 +33918,7 @@ async function operationsStatus() {
     rail: () => ({ ...unattendedRail(now), limit: UNATTENDED_LIMITS.railTokens }),
     workshop: operationsWorkshop,
     quests: () => questStore.list(), journey: () => journeyStore.read(),
-    decisions: () => autonomyLedger.list({ limit: 100 }), loops: () => loopJobs
+    decisions: () => autonomyLedger.list({ limit: 500 }), loops: () => loopJobs
   });
   return { ...status, launchesPaused: launchesPaused() };
 }
@@ -33889,7 +33939,8 @@ function operationsReview() {
 var businessController;
 function businessService() {
   if (!businessController) businessController = require('./business').createBusiness({
-    root:WORKSPACES, operations:operationsStatus, roster:agentRoster, readBody, respond:respondJson
+    root:WORKSPACES, operations:operationsStatus, roster:agentRoster, readBody, respond:respondJson,
+    routines:()=>cronJobs, workerSelected:job=>runtimeRegistry.worker.selected(job)
   });
   return businessController;
 }

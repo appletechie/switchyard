@@ -170,9 +170,17 @@
       // binding 'readiness' — instead of NS-1's wart where the unit was burned on a stand-down needing no model call.
       // Anything that PASSES the precheck still spends at accept-time below (a beat that reached a model call and then
       // stood down DID cost the budget — the anti-runaway guarantee stays intact). Absent precheck → always ok.
-      let preOk = true, preReason = 'readiness', preWhy = null;
+      let preOk = true, preReason = 'readiness', preWhy = null, researchKey = null;
       if (decision.fire && precheck) {
-        try { const pr = precheck({ agentId: agentId }); if (pr === false) { preOk = false; } else if (pr && typeof pr === 'object' && pr.ok === false) { preOk = false; preReason = String(pr.reason || 'readiness') || 'readiness'; preWhy = whyOf(pr.why); } }
+        try {
+          const pr = precheck({ agentId: agentId });
+          if (pr === false) preOk = false;
+          else if (pr && pr.ok === false) {
+            preOk = false;
+            preReason = String(pr.reason || 'readiness');
+            preWhy = whyOf(pr.why);
+          } else if (pr && pr.researchKey) researchKey = pr.researchKey;
+        }
         catch (_) {
           // An unreadable safety gate is not permission for unattended work. Stand down without spending and
           // expose the failure through status + ledger so the next tick can retry it honestly.
@@ -198,7 +206,7 @@
       // resolves), so a crash mid-beat cannot both spend nothing and re-fire on restart. This is the leash's
       // server-enforcement point. We are past the precheck, so this beat WILL reach a model call — spending here is
       // correct even if the pipeline then stands down (that stand-down cost a model call; anti-runaway holds).
-      try { setState(nightshift.recordBeat(getState(), nowMs)); }
+      try { setState(nightshift.recordBeat(getState(), nowMs, researchKey)); }
       catch (e) {
         logDecline(nowMs, { ts: nowMs, kind: 'decline', binding: 'persist-failed', agentId: agentId, beatsLeft: decision.beatsLeft, away: decision.away, preSpend: true }, true);
         return { fired: false, binding: 'persist-failed', decision: decision };
@@ -216,7 +224,7 @@
       // lives in the LEDGER (above) + GET /api/nightshift/status — the truthful-telemetry surfaces this lane owns.
 
       let p;
-      try { p = beat({ agentId: agentId, signal: ac && ac.signal }); }
+      try { p = beat({ agentId: agentId, signal: ac && ac.signal, ...(researchKey ? { researchKey } : {}) }); }
       catch (e) { p = Promise.reject(e); }
       Promise.resolve(p).then(
         function (r) { finishBeat(r || {}, null); },

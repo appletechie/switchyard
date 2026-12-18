@@ -81,6 +81,21 @@ A launch begins in an approved project directory or the agent's harness director
 
 The controller stores the CLI name, requested model, any model reported by the CLI, and a bounded trace of tool names, results and timing. A result missing when the process exits is incomplete. Tool inputs and raw results stay out of this trace. A CLI can omit its model, token usage or cost. Treat those fields as unknown.
 
+## Rehearse isolated workers offline
+
+Run this check on a Linux staging host with Node 22, cgroup v2 and rootless Podman. Build from a trusted checkout. The build may download the base image and pinned packages. The check itself needs no provider account or API keys.
+
+```sh
+podman build -f Dockerfile.worker -t localhost/switchyard-runtime:staging .
+node scripts/qa/isolated-workers.cjs podman localhost/switchyard-runtime:staging
+```
+
+For local Docker on Linux, substitute `docker` in both commands. The staging user must own the temporary IPC directory as UID 1000 inside the container. Rootless Podman maps this automatically. Use a local engine because the controller opens the Unix socket directly.
+
+The check starts a disposable worker with the same CPU, memory and process limits as Compose. It verifies a read-only root, loopback networking, an empty private temporary directory and absence of the controller's test file, shell and Docker socket. It exercises Claude Code and Codex against a synthetic comparison supplied in the brief. A local fixture answers the provider request with a recorded-format event stream. The check requires a private draft, review across controller reload, rejection of altered and repeated occurrences, and cancellation while awaiting a response. It removes the worker and its test data on exit.
+
+Run `node --test test/runtime-registry.test.js` for the separate timer-driven scheduler check with simulated worker transport. These rehearsals leave the deployed policy untouched. A live pilot still needs an approved assignment, a dedicated credential and a provider budget.
+
 ## Pilot an isolated scheduled draft
 
 The standard Dokploy project includes the controller, gateway and an idle runtime worker. Only the controller mounts the original home. The worker shares a separate socket volume and does not need to be healthy for the controller or gateway to start. Worker routing defaults to off. Enable it for standalone copywriting or summarizing text included in a routine. Research requiring the web, multi-stage workflows, tools, project directories, scripts, channels and upstream data are outside this pilot. The weekly script-only scorecard retains its existing approval.

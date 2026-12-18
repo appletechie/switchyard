@@ -543,6 +543,10 @@
       const error = ok ? null : String(result.error != null ? result.error : 'delivery failed') +
         (result.channel ? ' [' + String(result.channel) + ']' : '');
       const next = Object.assign({}, job, { lastDeliveryAt: iso(now), lastDeliveryOk: ok, lastDeliveryError: error });
+      // Keep the last confirmed delivery separate from a later failed attempt,
+      // including legacy records that carry only the latest delivery receipt.
+      if (ok) next.lastSuccessfulDeliveryAt = next.lastDeliveryAt;
+      else if (job.lastDeliveryOk === true) next.lastSuccessfulDeliveryAt = job.lastDeliveryAt;
       // Legacy notifier outcomes lack a run id; they may update the status line,
       // but cannot acknowledge unrelated durable result receipts.
       const matches = f => f && result.runId && String(result.runId) === String(f.runId);

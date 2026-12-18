@@ -9,8 +9,16 @@ const HarnessPicker = (() => {
   const queried = new Set();
   const synced = new Set(), revisions = new Map(), setupRoutes = new Map(), syncing = new Map();
   async function runtimeRequest(path = '', body) {
-    const r = await Harness.apiFetch('/api/runtimes' + path, { cache:'no-store',
+    const request = () => Harness.apiFetch('/api/runtimes' + path, { cache:'no-store',
       ...(body ? { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body) } : {}) });
+    let r;
+    try { r = await request(); }
+    catch (error) {
+      // An interrupted discovery GET during setup can leave an empty picker.
+      // Retry once. Never replay a write, a review or a rejected HTTP response.
+      if (path || body || error?.name !== 'TypeError') throw error;
+      r = await request();
+    }
     if (r.status === 404) return null; // Previous controller during a rolling update.
     const data = await r.json();
     if (!r.ok) throw Error(data.error || 'Cannot read runtime settings.');
