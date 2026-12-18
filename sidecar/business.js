@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { makeDurableJsonStore } = require('./durable-store');
 const { LANES, hash, readFinance } = require('./business-finance');
-const { applyTrial, rank, describe, text, invalid, date, DAY } = require('./business-trial');
+const { applyTrial, rank, describe, project, text, invalid, date, DAY } = require('./business-trial');
 const { citation } = require('./operations-reports');
 
 const PaperResearch = require('./paper-research');
@@ -55,6 +55,12 @@ function accept(s,b,{now,roster,finance,reports,verified,timeline=[],jobs=[]}){
     PaperResearch.bind(s,b,PaperResearch.forLane(s,jobs),now);
   } else if (b.type==='releaseCheck'||b.type==='acceptCheck'){
     PaperResearch.decide(s,b,reports,now);
+    if(b.type==='acceptCheck' && b.confirmPass===true){
+      // The same revision commits a receipt and its reviewed exclusion.
+      // Re-evaluate the pass against the accepted fields inside the store lock.
+      applyTrial(s,{type:'pass',id:b.id,checked:b.checked,review:b.review},now);
+      earn(s,b.id,now);
+    }
   } else if (b.type==='staff'){
     if(!lane||!roster.has(b.agentId)) invalid('Choose a current team member and department.');
     if(s.plans.some(p=>!p.closed&&p.agentId===b.agentId&&p.lane!==lane))
@@ -118,7 +124,7 @@ function accept(s,b,{now,roster,finance,reports,verified,timeline=[],jobs=[]}){
       delete s.trial;
     }
     applyTrial(s,b,now);
-    if(b.type==='review')earn(s,b.id,now);
+    if(b.type==='review'||b.type==='pass')earn(s,b.id,now);
   }
   s.rev++;
   return s;
@@ -126,12 +132,12 @@ function accept(s,b,{now,roster,finance,reports,verified,timeline=[],jobs=[]}){
 function view(s,now,finance,verified){
   const week=weekOf(now);
   const confirmed=finance.eligible&&finance.digest===s.confirmation?.digest;
-  const trial=s.trial?{...s.trial,rows:s.trial.rows.map(describe),ranks:rank(s.trial.rows)}:null;
+  const trial=s.trial?{...s.trial,rows:s.trial.rows.map(r=>project(r,now)),ranks:rank(s.trial.rows)}:null;
   return {schemaVersion:1,at:now,rev:s.rev,lanes:LANES,skills:s.skills,trees:TREES,staff:s.staff,plans:s.plans,
     desks:capacity(s),credits:s.credits,cosmetics:s.cosmetics,prices:PRICES,
     verifiedCount:Object.keys(s.receipts).length,weekly:Object.values(s.receipts).filter(t=>weekOf(t)===week).length,
     rewards:verified.filter(x=>x.id&&!s.receipts[hash(['journey',x.id])]&&!(x.runId&&s.creditedRuns?.[hash(x.runId)])).slice(0,12),
-    trial,archives:s.trials.map(t=>({start:t.start,end:t.end,ranks:rank(t.rows)})),
+    trial,archives:s.trials.map(t=>({start:t.start,end:t.end,ranks:rank(t.rows),passed:t.rows.filter(r=>r.pass)})),
     finance:{...finance,reconciledAt:confirmed?s.confirmation.at:null,realized:confirmed?finance.recordedNet:null}};
 }
 // The URL-derived ID identifies the listing, not its observed prices or costs.
@@ -172,10 +178,11 @@ function createBusiness({root,operations,roster,readBody,respond,clock=Date.now,
     const findings=s.plans.filter(p=>p.receipt).slice(-10).map(p=>({
       department:p.lane,sourceLabels:p.receipt.sourceLabels||[p.receipt.label].filter(Boolean),review:p.receipt.review
     }));
-    const paper=(!includePaper?[]:s.trial?.rows||[]).filter(r=>r.reviewed||items.some(x=>x.listing===r.id)).map(r=>{
+    const paper=(!includePaper?[]:s.trial?.rows||[]).filter(r=>r.reviewed||r.pass||items.some(x=>x.listing===r.id)).map(r=>{
       const {net,missing}=describe(r);
       const sourceLabels=items.filter(x=>x.listing===r.id).flatMap(x=>x.fields.map(v=>v.source));
-      return {...paperObservation(r),net,missing,reviewed:!!r.reviewed,sourceLabels};
+      return {...paperObservation(r),net,missing,reviewed:!!r.reviewed,sourceLabels,
+        ...(r.pass?{passed:r.pass.reason}:{})};
     });
     return JSON.stringify({findings,paper});
   };
@@ -184,7 +191,7 @@ function createBusiness({root,operations,roster,readBody,respond,clock=Date.now,
     const receipts=s.plans.filter(p=>p.receipt).map(p=>p.receipt.proof);
     if(includePaper && s.trial)receipts.push(
       ...(s.trial.reviews||[]).map(r=>r.fields),
-      ...s.trial.rows.filter(r=>r.reviewed).map(r=>hash([paperObservation(r),r.comp])).sort());
+      ...s.trial.rows.filter(r=>r.reviewed||r.pass).map(r=>hash([paperObservation(r),r.comp])).sort());
     return receipts.length?hash(receipts):'';
   };
   // Only a real entry fire can consume the operator's one-shot selection.

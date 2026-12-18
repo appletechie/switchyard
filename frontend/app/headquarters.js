@@ -99,10 +99,11 @@
       const latest=!event||report?.at>=event.at?report:event;
       const review=reviews().find(t=>t.agentId===a.id);
       const held=ops?.nextWork?.find(t=>t.agentId===a.id&&workRoute(t)?.reason);
-      const blocked=ops?.loops?.find(t=>t.agentId===a.id&&t.state==='paused') ||
+      const loop=ops?.loops?.find(t=>t.agentId===a.id&&t.state==='paused');
+      const blocked=loop ||
         (held?{title:held.title,reason:workRoute(held).reason}:latest?.result==='blocked' && latest.source!=='routine' && !latest.jobId?latest:null);
       const status=review?'review':run?'running':blocked?'blocked':'idle';
-      return {...a,run,latest,report,review,status,lane:business?.staff[a.id]||defaults[a.id]||'',
+      return {...a,run,latest,report,review,status,loop,held,lane:business?.staff[a.id]||defaults[a.id]||'',
         action:run?.tool||run?.source||review?.title||blocked?.title||'',reason:status==='blocked'?(blocked?.reason||blocked?.blockers?.[0]||blocked?.detail||'Check the latest event'):''};
     });
   }
@@ -134,11 +135,11 @@
     const count=reviews().length;
     const blocked=team.filter(a=>a.status==='blocked').length;
     const failed=ops?.reports?.filter(r=>r.result==='blocked').length||0;
-    const gaps=business?.trial?.rows.filter(r=>!r.reviewed&&r.missing.length).length;
+    const gaps=business?.trial?.rows.filter(r=>!r.reviewed&&!r.pass&&r.missing.length).length;
     const hold=activeConstraints()[0];
     const shift=n.halted?'Paused':hold?.label||(n.active?'Enabled':ops?'Off':'Checking');
     put('#hq-strip',`<span><i class="dot ${ops?.active.length?'running':'idle'}"></i><strong>${fmt(ops?.active.length)}</strong> working</span>
-      ${button(`<i class="dot ${blocked?'blocked':'idle'}"></i><strong>${fmt(ops?blocked:null)}</strong> blocked${failed?`<span class="hq-report-count">· ${failed} reports</span>`:''}`,'issues','','hq-blocked')}
+      ${button(`<i class="dot ${blocked?'blocked':'idle'}"></i><strong>${fmt(ops?blocked:null)}</strong> blocked${failed?`<span class="hq-report-count">· ${failed} report${failed===1?'':'s'}</span>`:''}`,'issues','','hq-blocked')}
       ${button(icon('review')+`<strong>${fmt(ops?count:null)}</strong> review`,'review','','hq-attention')}
       ${button(icon('clock')+`<strong>${fmt(remaining)}</strong><span class="hq-sub">cycles left</span>`,'limits','','hq-cycles')}
       ${gaps?button(icon('finance')+`<strong>${gaps}</strong><span class="hq-sub">trial gaps</span>`,'page','Finance','hq-trial-link'):''}
@@ -163,13 +164,14 @@
       <div class="hq-profile">${avatar(a)}<div><h2>${esc(a.name)}</h2><small>${esc(lanes[a.lane]||a.role)}</small></div>${tag(ops&&!stale?statusText[a.status]:'Unknown',a.status)}</div>
       <div class="hq-info"><h3>${review?'Decision needed':plan?'Assignment':a.run?'In progress':'Current focus'}</h3>
         <strong>${esc(mode||'Ready for an assignment')}</strong>${task}
-        ${review?button('Review decision '+icon('arrow'),'review',a.id,'primary'):a.reason?nil(a.reason):''}
+        ${review?button('Review decision '+icon('arrow'),'review',a.id,'primary'):a.reason?nil(a.reason)+holdAction(a):''}
       </div>
       <section class="hq-data"><h3>${a.run?'Live execution':work?'Last execution':'Configuration'}</h3>
         ${kv('Harness',work?(work.harness||'Unknown'):(prefs?.runtime||'Choose in chat'))}
         ${kv('Model',work?(work.model||'Unreported'):(prefs?.model||a.model||'Default'))}
         ${work?kv('Execution',work.execution||'In progress'):''}${work?.result?kv('Business outcome',work.result):''}${next?kv('Next check',date(next.at)):''}
         ${a.report?button('View evidence '+icon('next'),'report',a.report.id,'plain'):''}
+        ${recentOutcomes(a)}
         ${button('Profile & activity '+icon('next'),'details',a.id,'plain')}
       </section>
       <div class="hq-foot">${button(icon('chat')+'Chat','chat',a.id)}${button(icon('missions')+'Missions','page','Missions')}</div>`);
@@ -198,6 +200,51 @@
   const cover=(title,subtitle,cta='')=>`<div class="hq-cover"><div><h1>${esc(title)}</h1><p>${esc(subtitle)}</p></div>${cta}</div>`;
   const card=(title,body)=>`<article><h2>${esc(title)}</h2>${body}</article>`;
   const row=(title,sub,cta)=>`<div class="hq-row"><div><strong>${esc(title)}</strong><small>${esc(sub)}</small></div>${cta||''}</div>`;
+  function holdAction(a){
+    if(a.loop)return button('Manage loops','term','loops');
+    if(a.held)return button('Review route','draft');
+    if(a.latest?.kind)return button('Check run','event',a.latest.id);
+    return '';
+  }
+  // The server timeline is a bounded sample. Decisions can repeat and have
+  // run IDs too, so count execution receipts only, once per run.
+  function recentOutcomes(agent){
+    if(!ops||stale||ops.unavailable?.includes('runs'))return nil('Recent run data unavailable.');
+    const labels={verified:'Verified',partial:'Partial',blocked:'Blocked',unverified:'Unverified'};
+    const seen=new Set(), totals=new Map();
+    for(const t of ops.timeline){
+      if(!['run','routine'].includes(t.kind)||!t.runId||!t.agentId||seen.has(t.runId)||
+        !Number.isFinite(t.at)||t.at<ops.at-86400000||t.at>ops.at)continue;
+      seen.add(t.runId);
+      const counts=totals.get(t.agentId)||{verified:0,partial:0,blocked:0,unverified:0};
+      counts[Object.hasOwn(labels,t.result)?t.result:'unverified']++;
+      totals.set(t.agentId,counts);
+    }
+    const active=(agent?[agent]:team).filter(a=>totals.has(a.id));
+    if(!active.length)return nil('No runs in the recent 24h timeline sample.');
+    return `<section class="hq-outcomes" aria-label="Recent run outcomes">
+      <small>Last 24h · timeline sample</small>
+      ${active.map(a=>{
+        const counts=totals.get(a.id);
+        return `<div class="hq-outcome-row">
+          ${agent?'':button(esc(a.name)+icon('next'),'select',a.id,'plain')}
+          <dl>${Object.entries(labels).map(([key,label])=>`<div class="${counts[key]?key:''}"><dt>${label}</dt><dd>${counts[key]}</dd></div>`).join('')}</dl>
+        </div>`;
+      }).join('')}
+    </section>`;
+  }
+  function constraintRow(c){
+    const action={
+      'research-evidence':business?.trial?button('Check listings','page','Finance'):button('Missions','page','Missions'),
+      'awaiting-verdict':button('Review','review'),
+      'routing-held':button('Review route','draft'),
+      'no-provider':button('Providers','settings','providers'),
+      'posture':button('Autonomy','settings','autonomy'),
+      'budget':button('Budget','settings','budget'),
+      'spend-unknown':button('Budget','settings','budget')
+    };
+    return row(c.label,[c.detail,c.until&&'Until '+date(c.until)].filter(Boolean).join(' · '),Object.hasOwn(action,c.id)?action[c.id]:'');
+  }
   const attemptText=x=>[x.execution,x.reason,date(x.at)].filter(Boolean).join(' · ');
   function routineReceipt(r){
     return (r?.attempt?kv('Latest attempt',attemptText(r.attempt)):'')+
@@ -213,7 +260,7 @@
       kv('Latest findings',fmt(live.verified)+' verified · '+fmt(live.partial)+' partial · '+fmt(live.blocked)+' blocked'+
         (live.unverified?' · '+fmt(live.unverified)+' unverified':''))+
       (live.pausedLoops?kv('Paused loops',fmt(live.pausedLoops)):'')+
-      (o.constraints||[]).filter(c=>c.active).map(c=>row(c.label,c.detail,c.until?'Until '+esc(date(c.until)):'')).join('')+
+      (o.constraints||[]).filter(c=>c.active).map(constraintRow).join('')+
       (o.usage.sampleLimited?nil('Run counts cover the latest 500 records.'): '')+
       (live.oldestAt?kv('Oldest report',date(live.oldestAt)):'')+
       (missed.length?'<h3>Missed or deferred</h3>'+missed.map(r=>row(r.title,attemptText(r.attempt)+
@@ -229,7 +276,8 @@
   function missions(b,o){
     return cover('Missions','Assign a specialist to a research desk. Review the evidence before awarding progress.',
       button(icon('add')+'Plan mission','plan','','primary'))+
-    `<div class="hq-columns"><div>${card('Research desks · '+b.plans.filter(x=>!x.closed).length+' / '+b.desks,
+    `<div class="hq-columns"><div>${b.trial?card('Opportunity funnel',trialLink(b.trial)):''}
+    ${card('Research desks · '+b.plans.filter(x=>!x.closed).length+' / '+b.desks,
       b.plans.filter(p=>!p.closed).map(p=>row(p.objective,[App.agentName(p.agentId),lanes[p.lane],p.title].join(' · '),button('Inspect','assignment',p.id))).join('')||
       nil('No active assignments. Set a department in Team to begin.'))}
     ${card('Reviewed findings',b.plans.filter(p=>p.receipt).slice(-8).reverse().map(p=>row(p.objective,p.receipt.review,button('Evidence','receipt',p.id))).join('')||nil('Approved findings will appear here.'))}
@@ -252,6 +300,7 @@
     const specialist=a=>row(a.name,lanes[b.staff[a.id]]||a.role,button('Assign','staff',a.id));
     return cover('Team development','Spend earned credits on research capacity, mission templates and workshop upgrades.',
       tag(b.credits+' credits','reward'))+`<div class="hq-columns"><div>
+      ${card('Run outcomes',recentOutcomes())}
       ${card('Staffing',team.map(specialist).join('')+button('Manage agents','term','agents'))}
       ${card('Weekly challenge',`<p>Review three distinct evidence records this week to earn 15 bonus credits. Each accepted record earns 10 credits.</p>${meter(b.weekly,3)}${kv('Verified this week',b.weekly+' / 3')}${kv('Lifetime achievements',b.verifiedCount)}
         ${b.rewards.map(v=>row(v.title||v.kind,date(v.at),button('Collect','collect',v.id))).join('')}`)}
@@ -277,7 +326,8 @@
     ):'';
     return cover('Finance','Paper outcomes and game credits never enter your private ledger.',tag('USD · '+f.month+' UTC'))+
       `<div class="hq-columns hq-finance"><div>${paper.overview(b)}
-      ${b.archives.map(a=>card('Trial ended '+date(a.end),a.ranks.map(r=>kv(r.title,r.margin+'%')).join('')||nil('No rankings.'))).join('')}</div>
+      ${b.archives.map(a=>card('Trial ended '+date(a.end),(a.ranks.map(r=>kv(r.title,r.margin+'%')).join('')||nil('No rankings.'))+
+        (a.passed?.length?'<details><summary>Passed · '+a.passed.length+'</summary>'+a.passed.map(r=>row(r.title,r.pass.review)).join('')+'</details>':''))).join('')}</div>
       <div>${paper.checks(b)}${context}${card('Realized profit',`<div class="hq-profit">${usd(f.realized)}</div>${f.available?
         kv('Transactions',f.count)+kv('Recorded net',usd(f.recordedNet))+(f.reconciledAt?nil('Confirmed '+date(f.reconciledAt)):nil(f.eligible?'Awaiting your statement reconciliation.':f.count?'Estimated fees need actual amounts.':'No transactions recorded.'))+
         (f.eligible&&!f.reconciledAt?button('Review reconciliation','reconcile'):''):nil(f.reason) }`)}
@@ -316,6 +366,7 @@
   const form=(act,content,submit,id='')=>`<form data-type="${act}" data-id="${esc(id)}" data-rev="${business?.rev}">${content}<button class="primary">${submit}</button></form>`;
   function listingForm(r={}){
     open('Paper listing',form('add',field('title','Listing title','text',r.title)+field('url','Listing URL','url',r.url)+field('seen','Observed on','date',r.seen||new Date().toISOString().slice(0,10))+
+      paper.categoryField(r.category)+
       field('comp','Sold comparison URL','url',r.comp,false)+field('soldAt','Sold on','date',r.soldAt,false)+
       `<div class="hq-pair">${['ask','sold','fees','shipping','returns'].map((k,i)=>field(k,['Asking price','Sold price','Fees','Shipping','Return allowance'][i],'number',r[k]!=null?r[k]/100:'',false)).join('')}</div>`+
       field('notes','Assumptions and uncertainty','text',r.notes,false)+
@@ -332,7 +383,7 @@
       kv('Isolated worker',!runtime?.worker?'Unknown':runtime.worker.mode==='off'?'Off':runtime.worker.connected?(runtime.worker.busy?'Working':'Connected'):'Disconnected')+
       kv('Queued tasks',ops.queues.reduce((n,q)=>n+(q.depth||0),0))+
       kv('Model charges',u.unmetered?'Unknown · unmetered runs':usd(u.usd))+
-      '<h3>Active constraints</h3>'+ (activeConstraints().map(c=>row(c.label,c.detail,c.until?date(c.until):'')).join('')||nil('No active constraints recorded.'))+
+      '<h3>Active constraints</h3>'+ (activeConstraints().map(constraintRow).join('')||nil('No active constraints recorded.'))+
       button('Settings','term','settings')+button('Review queue','review'));
   }
   function showReviews(id){
@@ -369,14 +420,14 @@
       const people=team.filter(a=>a.lane===id);
       body='<h3>Assigned specialists</h3>'+(people.map(a=>row(a.name,statusText[a.status],button('Inspect','select',a.id))).join('')||nil('No specialists assigned.'))+
         (business?.plans||[]).filter(p=>p.lane===id&&!p.closed).map(p=>row(p.title,p.objective,button('Open','assignment',p.id))).join('')+
-        (id==='arbitrage'&&business?.trial?trialLink(business.trial):'')+
+        (id==='arbitrage'&&business?.trial?'<h3>Opportunity funnel</h3>'+trialLink(business.trial):'')+
         button('Staffing','page','Team')+button('Missions','page','Missions')+button('Finance','page','Finance');
     }else if(kind==='issues'){
       title='Blockers';
       const held=team.filter(a=>a.status==='blocked');
       const reports=(ops?.reports||[]).filter(r=>['partial','blocked'].includes(r.result));
       body='<h3>Agent holds</h3>'+(held.map(a=>row(a.name,a.reason,button('Inspect','select',a.id))).join('')||nil('No agent holds right now.'))+
-        (business?.trial?trialLink(business.trial):'')+
+        (business?.trial?'<h3>Opportunity funnel</h3>'+trialLink(business.trial):'')+
         (ops?.localBrief?'<h3>Operator brief</h3>'+operatorBrief(ops):'')+
         '<h3>Last routine results</h3>'+nil('A routine can finish without resolving the research question.')+
         (reports.map(r=>row(r.title,r.result+' · '+date(r.at),button('Read','report',r.id))).join('')||nil('No unresolved reports.'))+
@@ -389,8 +440,24 @@
     put('#hq-inspector',panelHead(title)+`<section class="hq-data hq-body">${body}</section>`);
   }
   function trialLink(trial){
-    const gaps=trial.rows.filter(r=>!r.reviewed&&r.missing.length).length;
-    return row('Paper trial',gaps?gaps+' listings need evidence or costs':trial.ranks.length+' reviewed',button('Inspect','page','Finance'));
+    const rows=trial.rows;
+    if(!rows.length)return button('View paper trial','page','Finance');
+    const queue=rows.filter(r=>!r.reviewed&&!r.pass);
+    const below=queue.filter(r=>r.screen?.meets===false).length;
+    const stages=[
+      ['sources','Sources',queue.filter(r=>r.stage==='sources').length],
+      ['costs','Costs',queue.filter(r=>r.stage==='costs').length],
+      ['ready','Review',queue.filter(r=>['ready','notes'].includes(r.stage)).length],
+      ['ranked','Ranked',trial.ranks.length],
+      ['passed','Passed',rows.filter(r=>r.pass).length]
+    ];
+    return `<div class="hq-funnel">
+      <small>Paper trial · ${rows.length} listing${rows.length===1?'':'s'} · ${queue.length} open</small>
+      <div class="hq-stages">${stages.map(([id,label,count])=>button(
+        `<span>${label}</span><strong>${count}</strong>${meter(count,rows.length)}`,'stage',id,'',!count)).join('')}
+      </div>
+      ${below?button(`${below} below target · Check estimates `+icon('next'),'stage','screen','plain'):''}
+    </div>`;
   }
   function detail(t){
     if(!t)return;
@@ -484,7 +551,8 @@
     if(type==='staff')b.agentId=id;
     if(type==='confirmFinding')b.checked=true;
     if(type==='add')b.replace=id;
-    if(type==='acceptCheck')b.checked=f.elements.checked.checked;
+    if(type==='acceptCheck'||type==='pass')b.checked=f.elements.checked.checked;
+    if(type==='acceptCheck')b.confirmPass=f.elements.confirmPass?.checked===true;
     if(type==='assignCheck')b.ids=new FormData(f).getAll('ids');
     if(type==='estimate'){
       b.ids=new FormData(f).getAll('ids');
@@ -499,6 +567,7 @@
         delete b.file;
       }
       await action(type,{...b,id,rev:Number(rev)});
+      if(type==='pass'||b.confirmPass)notice('Pass recorded. Find the decision under Passed.');
       if(type==='estimate'){
         paper.setFilter('ready');render();
         notice(b.ids.length===1?'Estimate saved. Review before ranking.':'Estimates saved. Review each listing before ranking.');
@@ -512,6 +581,12 @@
     const {hq:k,id}=target.dataset,b=business,a=team.find(x=>x.id===id);
     try{
       if(k==='page'||k==='return'){if(id==='Finance')paper.setFilter('all');move(id||'Operations');refresh(true);}
+      if(k==='stage'&&b?.trial){
+        paper.setFilter(id,b.trial.start);
+        move('Finance');
+        $('#hq-page .paper-filters [aria-pressed=true]')?.focus();
+        refresh(true);
+      }
       if(k==='select')pick(id);
       if(k==='roster'){if(panel)closePanel();expanded=!expanded;renderTeam();}
       if(k==='activity'){if(panel)closePanel();logOpen=!logOpen;renderTimeline();$('#hq-log [data-hq=activity]').focus({preventScroll:true});}
@@ -520,6 +595,7 @@
       if(k==='foundry'){WorkspaceUI.setLook({backdrop:'foundry'});render();}
       if(k==='chat')chat(id);
       if(k==='term'){dlg.close();WorkspaceUI.openTerm(id);}
+      if(k==='settings'){dlg.close();WorkspaceUI.openTerm('settings',id);}
       if(k==='harness'){chat(selectedId);HarnessPicker.open();}
       if(k==='draft'){dlg.close();HarnessPicker.reviews(id||undefined);}
       if(k==='close')dlg.close();
@@ -609,13 +685,15 @@
         }finally{target.disabled=false;}
       }
       if(k==='listing')paper.show(b,id);
+      if(k==='ceiling')paper.calculator(b,id);
       if(k==='trial-filter'){paper.setFilter(id);render();}
       if(k==='costs')paper.costs(b,id);
-      if(k==='research'){
+      if(k==='research'||k==='scout'){
         const el=$('#chat-input'),agent=team.find(x=>x.lane==='arbitrage')||team.find(x=>x.id===selectedId);
         if(!agent)throw Error('Select a specialist first.');
         if(el.value.trim())throw Error('Finish your current chat draft first.');
-        const draft=paper.brief(b,id);
+        const draft=k==='scout'?paper.scoutBrief():paper.brief(b,id);
+        if(dlg.open)dlg.close();
         chat(agent.id);
         if(Workstreams.active()?.agentId!==agent.id&&!(agent.id==='agent'&&!Workstreams.active()?.agentId))throw Error('Select the intended specialist before drafting.');
         if(el.value.trim())throw Error('This chat already has a draft. Your text was kept.');
