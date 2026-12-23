@@ -66,6 +66,33 @@ test('direct agent assignment is versioned across restart and grants no schedule
   assert.equal(stale.status,400);
 });
 
+test('a full disk keeps the saved assignment and reports a storage problem', async t => {
+  const fx = SidecarFixture.create({ prefix:'runtime-storage-' });
+  t.after(() => fx.dispose());
+  const mock = path.join(fx.profile, 'disk.cjs');
+  fs.writeFileSync(mock, `
+    const fs = require('node:fs');
+    const rename = fs.renameSync;
+    fs.renameSync = (from, to) => {
+      if (to.endsWith('.runtime-assignments.json') && fs.existsSync(to)) {
+        throw Object.assign(Error('private path ' + to), { code:'ENOSPC' });
+      }
+      return rename(from, to);
+    };
+  `);
+  fs.writeFileSync(path.join(fx.workspace, 'agent.roster.json'), JSON.stringify({ version:1, updatedAt:Date.now(),
+    agents:[{ agentId:'agent', name:'Demo', system:'Demo', approvalMode:'ask', executionProfile:'trusted-project' }] }));
+  await fx.start({ NODE_OPTIONS:'--require ' + JSON.stringify(mock) });
+  const post = revision => fx.json('POST', '/api/runtimes/assign', { agentId:'agent', createdAt:100, runtime:'switchyard', revision });
+  const initial = await post('');
+  assert.equal(initial.status, 200);
+  const failed = await post(initial.body.revision);
+  assert.equal(failed.status, 507);
+  assert.match(failed.body.error, /space/i);
+  assert.doesNotMatch(failed.text, /private path|runtime-assignments/);
+  assert.deepEqual((await fx.json('GET', '/api/runtimes')).body.assignments, [initial.body]);
+});
+
 function fixture(t) {
   const root = tmp(t), events = [], records = [];
   let clock = Date.UTC(2026, 11, 15);
