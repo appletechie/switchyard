@@ -247,13 +247,14 @@ function execute(spec, { cwd, input, signal, onEvent, env: baseEnv, timeoutMs = 
     });
     child.stdin.on('error', e => { if (e.code !== 'EPIPE') stop('Could not send the turn to the local harness.'); });
     child.on('error', () => stop('Could not start ' + spec.label + '. Check its executable and working directory.'));
-    child.on('close', code => {
+    child.on('close', (code, exitSignal) => {
       clearTimeout(timer);
       if (force) {
         try { process.kill(-child.pid, 0); } catch { clearTimeout(force); }
       }
       signal?.removeEventListener('abort', cancel);
       if (error) return reject(error);
+      if (exitSignal) return reject(new Error(spec.label + ' was terminated by ' + exitSignal + '.'));
       try {
         if (buffer) stream.line(buffer);
         if (code !== 0) throw new Error(spec.label + ' exited with code ' + code + '. Check its local sign-in, configuration and permissions.');

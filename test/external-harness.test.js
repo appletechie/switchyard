@@ -107,6 +107,16 @@ test('cancelled CLI exits promptly', async () => {
   setTimeout(() => ac.abort(), 100);
   await assert.rejects(task, /Cancelled/);
 });
+test('a terminated CLI reports its signal and a timed-out CLI retains the timeout reason', async () => {
+  const run = (script, timeoutMs) => execute({
+    label: 'Fixture', file: process.execPath, args: ['-e', script], format: 'text'
+  }, { input: 'hello', onEvent: () => {}, timeoutMs });
+  await assert.rejects(run('setInterval(() => {}, 5000)', 100), /timed out/);
+  await assert.rejects(run('process.exit(2)', 4000), /exited with code 2/);
+  await assert.rejects(run('process.kill(process.pid, "SIGTERM")', 4000),
+    process.platform === 'win32' ? /exited with code [0-9]+/ : /SIGTERM/);
+});
+
 test('watched CLI uses the real consent broker, run stream and isolated directory', { timeout: 35000 }, async () => {
   const fx = SidecarFixture.create({ prefix: 'harness-run-' });
   const config = path.join(fx.workspace, 'test-harness.json');
