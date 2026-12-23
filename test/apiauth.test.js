@@ -98,6 +98,11 @@ A.eq(auth.isAllowedApiOrigin('http://user@localhost:9000', PORT, 'localhost:9000
 A.eq(auth.isAllowedApiOrigin('http://localhost:9000/x', PORT, 'localhost:9000'), false, 'an origin with a path never matches');
 A.eq(auth.isAllowedApiOrigin('file://localhost:9000', PORT, 'localhost:9000'), false, 'non-http schemes never match');
 
+A.eq(auth.isAllowedApiOrigin('http://localhost:' + PORT, PORT, 'localhost:9000'), false, 'station port does not match a forwarded port');
+A.eq(auth.isAllowedApiOrigin('http://localhost:' + PORT, PORT, '127.0.0.1:' + PORT), false, 'different loopback names are separate origins');
+A.eq(auth.isAllowedApiOrigin('http://127.0.0.1:' + PORT, PORT, '127.0.0.1:' + PORT), true, 'station origin matches its host');
+A.eq(auth.isAllowedApiOrigin('tauri://localhost', PORT, '127.0.0.1:' + PORT), true, 'desktop retains its own origin');
+
 // ---- isAllowedHost: DNS-rebinding defense ----
 A.eq(auth.isAllowedHost('127.0.0.1:' + PORT), true, 'loopback host allowed');
 A.eq(auth.isAllowedHost('localhost:' + PORT), true, 'localhost host allowed');

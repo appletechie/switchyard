@@ -31,7 +31,8 @@ function loopbackOrigins(port) { return new Set(['http://127.0.0.1:' + port, 'ht
 function isAllowedApiOrigin(origin, port, host) {
   if (!origin) return true;
   if (origin === 'null') return false;                 // file:/sandboxed origins are never the app
-  return loopbackOrigins(port).has(origin) || TAURI_ORIGINS.has(origin) || isSameLoopbackOrigin(origin, host);
+  if (TAURI_ORIGINS.has(origin)) return true;
+  return host === undefined ? loopbackOrigins(port).has(origin) : isSameLoopbackOrigin(origin, host);
 }
 /* A page reached through a port forward (`ssh -L 9000:127.0.0.1:8787`, a container port map) is SAME-ORIGIN with
    the server it talks to, just not on the station's own port: the browser addresses localhost:9000, so it sends
