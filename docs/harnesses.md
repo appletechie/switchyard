@@ -71,7 +71,7 @@ SWITCHYARD_HARNESSES_FILE="$HOME/.config/switchyard/harnesses.json" npm start
 - The host starts the executable directly with fixed arguments. Leave credentials out of the file and arguments.
 - The `text` protocol writes UTF-8 conversation text to stdin and closes it. Write a nonempty reply to stdout, diagnostics to stderr, and exit with code zero.
 - The optional `models` list restricts choices. Switchyard appends the flag and selected model as separate arguments. Omit both model fields for a program that always chooses its own model.
-- A turn times out after 20 minutes. Output is limited to 8 MiB and replies to 524,288 characters.
+- A turn times out after 20 minutes. Standard output and standard error share an 8 MiB limit. Replies are limited to 524,288 characters.
 
 ## Context and permissions
 

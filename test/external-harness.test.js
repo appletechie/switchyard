@@ -87,6 +87,19 @@ test('incomplete and failed streams cannot claim success', () => {
   assert.throws(() => inputFor([{ role: 'user', content: 'hello', attachments: [{}] }]), /attachment/);
   assert.throws(() => catalog({ SWITCHYARD_HARNESSES_FILE: './unsafe' }), /absolute/);
 });
+test('the output limit counts diagnostics without publishing them', async () => {
+  const events = [];
+  const run = size => execute({
+    file: process.execPath, format: 'text',
+    args: ['-e', 'process.stderr.write(Buffer.alloc(' + size + ', 120)); process.stdout.write("ok")']
+  }, { input: 'hello', onEvent: (_, event) => events.push(event.delta), timeoutMs: 10000 });
+  const limit = 8 * 1024 * 1024;
+  assert.equal((await run(limit - 2)).text, 'ok');
+  assert.deepEqual(events, ['ok']);
+  await assert.rejects(run(limit - 1), /exceeded its output limit/);
+  assert.ok(events.every(delta => delta === 'ok'));
+});
+
 test('cancelled CLI exits promptly', async () => {
   const ac = new AbortController();
   const task = execute({ file: process.execPath, args: ['-e', 'setInterval(()=>{},5000)'], format: 'text' },
