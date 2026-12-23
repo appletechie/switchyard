@@ -182,9 +182,12 @@ function writeAtomic(deps, file, data) {
           offset += wrote;
         }
         fs.fsyncSync(fd);                    // <-- durability barrier, strictly BEFORE the rename below
-      } finally {
+      } catch (e) {
         if (fd != null) closeFd(fs, fd);
+        throw e;
       }
+      // A delayed write error can surface on close. Never publish that temp or retry the descriptor.
+      fs.closeSync(fd);
     } else {
       // in-memory / test fs without fsync: still atomic (temp + rename), just not power-loss durable. A throwing write
       // may still have created the temp.
