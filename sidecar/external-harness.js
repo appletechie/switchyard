@@ -228,11 +228,16 @@ function execute(spec, { cwd, input, signal, onEvent, env: baseEnv, timeoutMs = 
     const cancel = () => stop('Cancelled');
     signal?.addEventListener('abort', cancel, { once: true });
     const timer = setTimeout(() => stop('The local harness timed out.'), timeoutMs);
-    child.stdout.setEncoding('utf8');
-    child.stdout.on('data', chunk => {
+    function countOutput(chunk) {
       if (error) return;
       bytes += Buffer.byteLength(chunk);
-      if (bytes > MAX_BYTES) return stop('The local harness exceeded its output limit.');
+      if (bytes > MAX_BYTES) stop('The local harness exceeded its output limit.');
+    }
+    child.stderr.on('data', countOutput); // Count diagnostics without retaining their contents.
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', chunk => {
+      countOutput(chunk);
+      if (error) return;
       try {
         if (spec.format === 'text') return stream.delta(chunk);
         const lines = (buffer + chunk).split('\n');
@@ -240,7 +245,6 @@ function execute(spec, { cwd, input, signal, onEvent, env: baseEnv, timeoutMs = 
         for (const row of lines) stream.line(row);
       } catch (e) { stop(e.message); }
     });
-    child.stderr.resume(); // CLI diagnostics can include private configuration.
     child.stdin.on('error', e => { if (e.code !== 'EPIPE') stop('Could not send the turn to the local harness.'); });
     child.on('error', () => stop('Could not start ' + spec.label + '. Check its executable and working directory.'));
     child.on('close', code => {
