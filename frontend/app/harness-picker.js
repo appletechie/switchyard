@@ -65,6 +65,7 @@ const HarnessPicker = (() => {
     const setup = setupRoutes.get(key(agent));
     if (!row || row.createdAt !== (agent.createdAt || 0)) {
       if (row) revisions.set(agent.id, row.revision);
+      else revisions.delete(agent.id);
       if (setup && data.agentIds?.includes(agent.id)) {
         await persist(agent, setup.id, setup.model);
         return { ...setup, runtime:setup.id || 'switchyard', createdAt:agent.createdAt || 0,

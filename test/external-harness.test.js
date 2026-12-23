@@ -278,3 +278,26 @@ test('runtime discovery recovers from a single lost GET and surfaces persistent 
   await assert.rejects(check(), /Denied/);
   assert.equal(attempts, 5);
 });
+
+test('setup for a recreated agent drops the deleted assignment revision', async () => {
+  const src = fs.readFileSync(require.resolve('../frontend/app/harness-picker.js'), 'utf8');
+  const agent = { id:'agent', createdAt:1 };
+  let assignment = { agentId:agent.id, createdAt:1, runtime:'pi', model:'small', revision:'first' };
+  const Harness = { async apiFetch(url, init) {
+    if (url === '/api/runtimes') {
+      return { ok:true, json:async () => ({ assignments:assignment ? [assignment] : [], agentIds:[agent.id] }) };
+    }
+    assert.equal(url, '/api/runtimes/assign');
+    const body = JSON.parse(init.body);
+    assert.equal(body.revision, '');
+    assignment = { ...body, revision:'second' };
+    return { ok:true, json:async () => assignment };
+  }};
+  const picker = require('node:vm').runInNewContext(src + '\nHarnessPicker', { Harness, App:{ agents:() => [agent] } });
+  assert.equal(await picker.verify(agent.id, 'pi', 'small'), 'first');
+  assignment = null;
+  agent.createdAt = 2;
+  picker.remember(agent, 'codex', 'large');
+  assert.equal(await picker.verify(agent.id, 'codex', 'large'), 'second');
+  assert.equal(assignment.runtime, 'codex');
+});
