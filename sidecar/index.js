@@ -656,7 +656,8 @@ function noteApiRefusal(req, reason) {
     const sig = reason + (noKey ? ':none' : '') + '|' + origin + '|' + host;
     if (apiRefusalsSeen.has(sig) || apiRefusalsSeen.size >= 64) return;
     apiRefusalsSeen.add(sig);
-    const line = '[api] refused ' + clean(req.method) + ' ' + clean(apiauth.pathOf(req.url)) + ' — ' + reason +
+    const route = apiauth.pathOf(req.url).replace(/\/~t\/.*/, '/~t/[redacted]');
+    const line = '[api] refused ' + clean(req.method) + ' ' + clean(route) + ' — ' + reason +
       ' (origin ' + (origin || 'none') + ', host ' + (host || 'none') + ', station port ' + PORT + ')' +
       (reason === 'forbidden token' ? (noKey ? ' — the request carried no station key: a page the station kept its key from (see "withheld the station token"), or not a Switchyard page'
         : ' — a page from before a sidecar restart; reload it') : '') +
