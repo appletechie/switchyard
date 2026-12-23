@@ -24591,6 +24591,9 @@ async function handleRuntimes(req, res) {
       : runtimeRegistry.worker.review(body.id, body.decision);
     return respondJson(res, 200, data);
   } catch (e) {
+    if (!res.headersSent && (e.code === 'ENOSPC' || e.code === 'EDQUOT')) {
+      return respondJson(res, 507, { error: 'Runtime change could not be saved. Check free space and the storage quota on the host.' });
+    }
     if (!res.headersSent) return respondJson(res, 400, { error: e.code || e instanceof SyntaxError || e instanceof TypeError
       ? 'Runtime request failed. Check the settings and try again.' : String(e.message).slice(0, 150) });
   }
